@@ -4,32 +4,79 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Yearline · Year-in-Review Analyst - Sign in</title>
+    <link rel="icon" href="/img/logo.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/css/login.css" />
   </head>
-  <body>
+  <body class="login-page">
     <a class="skip" href="#main">Skip to main content</a>
-    <main id="main" class="narrow">
-      <h1>Yearline</h1>
-      <p class="lead">
-        Turn your year of notes, calendars and spending into honest, evidence-backed reflection, a realistic plan, and a story you can share
-        without leaking anything private.
-      </p>
-      <form id="auth-form" class="card" novalidate>
-        <h2>Sign in or create an account</h2>
-        <label for="email">Email</label>
-        <input id="email" name="email" type="email" autocomplete="email" required />
-        <label for="password">Password (min 6 characters)</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" minlength="6" required />
-        <div class="row">
-          <button type="submit" id="signin">Sign in</button>
-          <button type="button" id="signup" class="secondary">Sign up</button>
+    <div class="login">
+      <aside class="lg-brand">
+        <div class="lg-logo">
+          <img src="/img/logo.svg" alt="" width="40" height="40" />
+          <span class="lg-word">Yearline</span>
         </div>
-        <p id="auth-status" role="status" aria-live="polite"></p>
-      </form>
-    </main>
-    <footer class="foot"><p class="hint">Your data stays private to your account. Sign-in lasts for this browser tab only.</p></footer>
+        <div class="lg-hero">
+          <h1>Your year, on one line.</h1>
+          <p class="lg-sub">Turn your notes, calendars and spending into honest, evidence-backed reflection and a story you can share without leaking anything private.</p>
+        </div>
+        <div id="login-art" class="lg-art" aria-hidden="true"></div>
+        <ul class="lg-values plain">
+          <li>
+            <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m9 15 2 2 4-4"/></svg>
+            <span>Evidence-backed insights</span>
+          </li>
+          <li>
+            <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
+            <span>Ask anything about your year</span>
+          </li>
+          <li>
+            <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            <span>Private by design</span>
+          </li>
+        </ul>
+      </aside>
+
+      <main id="main" class="lg-main">
+        <form id="auth-form" class="lg-card" novalidate>
+          <h2 class="lg-title">Welcome to Yearline</h2>
+          <div class="lg-tabs" role="tablist" aria-label="Account access">
+            <button type="button" role="tab" id="tab-signin" class="lg-tab" aria-selected="true" aria-controls="auth-panel" data-mode="signin">Sign in</button>
+            <button type="button" role="tab" id="tab-signup" class="lg-tab" aria-selected="false" aria-controls="auth-panel" tabindex="-1" data-mode="signup">Create account</button>
+          </div>
+          <div id="auth-panel" role="tabpanel" aria-labelledby="tab-signin" class="lg-panel">
+            <div class="lg-field">
+              <label for="email">Email</label>
+              <input id="email" name="email" type="email" autocomplete="email" required aria-describedby="email-error" />
+              <p id="email-error" class="lg-error" hidden></p>
+            </div>
+            <div class="lg-field">
+              <label for="password">Password</label>
+              <div class="lg-pw">
+                <input id="password" name="password" type="password" autocomplete="current-password" minlength="6" required aria-describedby="password-hint password-error" />
+                <button type="button" id="pw-toggle" class="lg-eye" aria-pressed="false" aria-controls="password" aria-label="Show password">
+                  <svg class="eye-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <svg class="eye-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19c-6.4 0-10-7-10-7a17 17 0 0 1 4.1-4.9M9.9 5.2A9.6 9.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.2 3.2"/><path d="M14.1 14.1a3 3 0 1 1-4.2-4.2"/><path d="m2 2 20 20"/></svg>
+                </button>
+              </div>
+              <p id="password-hint" class="lg-hint">Your password for Yearline.</p>
+              <p id="password-error" class="lg-error" hidden></p>
+            </div>
+            <p id="auth-error" class="lg-alert" role="alert"></p>
+            <p id="auth-status" class="lg-note" role="status" aria-live="polite"></p>
+            <button type="submit" id="submit" class="lg-submit">
+              <span class="lg-spin" aria-hidden="true"></span>
+              <span id="submit-label">Sign in</span>
+            </button>
+          </div>
+          <p class="lg-foot-note">No email confirmation needed · Sign-in lasts for this tab</p>
+        </form>
+        <p class="lg-privacy">Your data stays private to your account. Sign-in lasts for this browser tab only.</p>
+      </main>
+    </div>
     <script src="/config.js"></script>
     <script src="/vendor/supabase.js"></script>
+    <script type="module" src="/js/loginArt.js"></script>
     <script type="module" src="/js/auth.js"></script>
   </body>
 </html>

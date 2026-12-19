@@ -5,8 +5,9 @@ export async function signUp(page) {
   const email = `yira.e2e.${Date.now()}.${Math.floor(Math.random() * 1e4)}@${process.env.E2E_EMAIL_DOMAIN ?? 'gmail.com'}`;
   await page.goto('/');
   await page.getByLabel('Email').fill(email);
+  await page.getByRole('tab', { name: 'Create account' }).click();
   await page.getByLabel(/Password/).fill('Sup3r-secret-pw!');
-  await page.getByRole('button', { name: 'Sign up' }).click();
+  await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page).toHaveURL(/app\.html/, { timeout: 20_000 });
 }
 
