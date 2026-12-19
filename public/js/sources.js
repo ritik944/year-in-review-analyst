@@ -1,7 +1,7 @@
 import { $, h, say, showError } from './dom.js';
 import { state, save } from './state.js';
 import { icon } from './icons.js';
-import { SOURCE_KINDS, countItems, iconForSource } from './sourceMeta.js';
+import { countItems, iconForSource, detectKind } from './sourceMeta.js';
 
 export const MAX_SOURCES = 5;
 export const MAX_FILE_BYTES = 1_000_000;
@@ -63,6 +63,7 @@ export async function loadSample() {
 /** Re-render the added sources as compact chips (name, item count, lock toggle, remove). */
 export function renderSources() {
   const list = $('sources');
+  $('analyze').disabled = !state.sources.length;
   $('source-count').textContent = `${state.sources.length} of ${MAX_SOURCES} sources`;
   if (!state.sources.length) {
     list.replaceChildren(h('li', { class: 'hint', text: 'Nothing added yet.' }));
@@ -91,6 +92,7 @@ export function renderSources() {
         { class: `source-chip${s.private ? ' is-private' : ''}` },
         icon(iconForSource(s.name), { size: 16 }),
         h('span', { class: 'source-name', text: s.name }),
+        h('span', { class: 'type-chip', text: detectKind(s.name, s.text) }),
         h('span', { class: 'source-count', text: `${n} item${n === 1 ? '' : 's'}` }),
         lock,
         h(
@@ -114,48 +116,19 @@ export function renderSources() {
   );
 }
 
-/**
- * Render one tile per input type: icon, one-line hint, Upload/Paste buttons and a drop zone.
- * @param {(kind: {paste: string}) => void} onPaste open the paste panel for a kind
- */
-export function renderTiles(onPaste) {
-  $('tiles').replaceChildren(
-    ...SOURCE_KINDS.map((k) => {
-      const tile = h(
-        'li',
-        { class: 'tile' },
-        h('span', { class: 'tile-icon' }, icon(k.icon, { size: 24 })),
-        h('h3', { text: k.title }),
-        h('p', { class: 'hint small', text: k.hint }),
-        h(
-          'div',
-          { class: 'row tile-actions' },
-          h(
-            'button',
-            { type: 'button', class: 'secondary', 'aria-label': `Upload ${k.title} file`, onclick: () => $('file-input').click() },
-            icon('upload', { size: 16 }),
-            h('span', { text: 'Upload' }),
-          ),
-          h(
-            'button',
-            { type: 'button', class: 'secondary', 'aria-label': `Paste ${k.title} text`, onclick: () => onPaste(k) },
-            icon('paste', { size: 16 }),
-            h('span', { text: 'Paste' }),
-          ),
-        ),
-      );
-      tile.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        tile.classList.add('is-drop');
-      });
-      tile.addEventListener('dragleave', () => tile.classList.remove('is-drop'));
-      tile.addEventListener('drop', async (e) => {
-        e.preventDefault();
-        tile.classList.remove('is-drop');
-        showError('');
-        await addFiles([...(e.dataTransfer?.files ?? [])]);
-      });
-      return tile;
-    }),
-  );
+/** Wire the single drop zone: drag-and-drop plus the Browse button. */
+export function initDropzone() {
+  const zone = $('dropzone');
+  $('browse').addEventListener('click', () => $('file-input').click());
+  zone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    zone.classList.add('is-drop');
+  });
+  zone.addEventListener('dragleave', () => zone.classList.remove('is-drop'));
+  zone.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    zone.classList.remove('is-drop');
+    showError('');
+    await addFiles([...(e.dataTransfer?.files ?? [])]);
+  });
 }

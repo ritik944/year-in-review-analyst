@@ -6,7 +6,7 @@ import { icon } from './icons.js';
 /** Stage definitions in order. `needsAnalysis` stages unlock once an analysis exists. */
 export const STAGES = [
   { id: 'bring', label: 'Bring your year', needsAnalysis: false },
-  { id: 'see', label: 'See your year', needsAnalysis: true },
+  { id: 'see', label: 'Your year', needsAnalysis: true },
   { id: 'insights', label: 'Insights', needsAnalysis: true },
   { id: 'ask', label: 'Ask & challenge', needsAnalysis: true },
   { id: 'plan', label: 'Plan 2027', needsAnalysis: true },
@@ -51,7 +51,7 @@ function renderNav() {
   const i = indexOf(state.stage);
   const next = STAGES[i + 1];
   $('stage-back').hidden = i === 0;
-  $('stage-next').hidden = !next;
+  $('stage-next').hidden = !next || i === 0;
   $('stage-next').disabled = !next || !isUnlocked(next.id);
 }
 

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { signUp, loadAndAnalyze, nextStage, eventMarkers } from './helpers.js';
+import { signUp, loadAndAnalyze, nextStage, eventCards } from './helpers.js';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -14,15 +14,17 @@ async function expectNoSeriousViolations(page) {
 
 /** Walk every stage, opening interactive detail where there is some, and scan each. */
 async function scanAllStages(page) {
-  await expectNoSeriousViolations(page); // See your year (landed after analysis)
-  await eventMarkers(page).first().click();
+  await expectNoSeriousViolations(page); // year graph (landed after analysis)
+  await eventCards(page).nth(1).click();
   await page
-    .locator('#chart-detail')
+    .locator('#yg-detail')
     .getByRole('button', { name: /^S\d-L\d+$/ })
     .first()
     .click();
-  await page.getByText('View as table').click();
   await expectNoSeriousViolations(page);
+  await page.getByRole('button', { name: 'Table', exact: true }).click();
+  await expectNoSeriousViolations(page);
+  await page.getByRole('button', { name: 'Graph', exact: true }).click();
 
   await nextStage(page, 'Insights');
   await page.locator('.insight summary').first().click();
@@ -66,16 +68,17 @@ test('first stage, every later stage and the share page have no serious violatio
   await ctx.close();
 });
 
-test('dark mode: chart and insights stay accessible', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'dark' });
+test('dark mode: graph and insights stay accessible', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await signUp(page);
   await loadAndAnalyze(page);
+  await eventCards(page).nth(1).click();
   await expectNoSeriousViolations(page);
   await nextStage(page, 'Insights');
   await expectNoSeriousViolations(page);
 });
 
-test('keyboard: skip link first, stepper reachable, chart markers operable', async ({ page }) => {
+test('keyboard: skip link first, stepper reachable, event cards operable', async ({ page }) => {
   await signUp(page);
   await page.goto('/app.html');
   await expect(page.getByRole('button', { name: 'Load sample year' })).toBeVisible();
@@ -86,9 +89,9 @@ test('keyboard: skip link first, stepper reachable, chart markers operable', asy
   await expect(page.locator('#main')).toBeFocused();
 
   await loadAndAnalyze(page);
-  const marker = eventMarkers(page).first();
-  await marker.focus();
+  const card = eventCards(page).first();
+  await card.focus();
   await page.keyboard.press('Enter');
-  await expect(marker).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#chart-detail h4')).toBeVisible();
+  await expect(card).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#yg-detail h4').first()).toBeVisible();
 });

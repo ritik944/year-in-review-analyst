@@ -36,6 +36,19 @@ export const EventSchema = z.object({
   title: z.string().max(60),
   kind: z.enum(EVENT_KINDS),
   evidenceIds,
+  /** Stable id (E1..E12); assigned in code when the model omits it. */
+  id: z.string().optional(),
+});
+
+export const LINK_RELATIONS = ['led_to', 'contributed_to', 'recovered_from', 'enabled'];
+
+/** A cause -> effect link between two events (forward in time). Strength is set in code. */
+export const LinkSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  relation: z.enum(LINK_RELATIONS),
+  reason: z.string(),
+  evidenceIds,
 });
 
 export const AnalyzeOutput = z.object({
@@ -49,6 +62,7 @@ export const AnalyzeOutput = z.object({
     }),
   ),
   events: z.array(EventSchema).default([]),
+  links: z.array(LinkSchema).default([]),
   plan: PlanSchema,
 });
 

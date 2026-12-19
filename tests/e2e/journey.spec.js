@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { signUp, loadAndAnalyze, nextStage, eventMarkers } from './helpers.js';
+import { signUp, loadAndAnalyze, nextStage, eventCards } from './helpers.js';
 
 test('API rejects unauthenticated AI calls', async ({ request }) => {
   const res = await request.post('/api/ai', { data: { task: 'analyze' } });
@@ -11,22 +11,30 @@ test('full journey through the stages: analyze, graph, insights, ask, challenge,
   await expect(page.getByRole('button', { name: /Bring your year/ })).toHaveAttribute('aria-current', 'step');
   await expect(page.getByRole('button', { name: /Insights/ })).toBeDisabled(); // locked until analysis
 
-  // Stage 2: the graph, an event, its evidence
+  // Stage 2: the vertical year graph, an event, its lineage and evidence
   await loadAndAnalyze(page);
-  await expect(page.getByRole('button', { name: /See your year/ })).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByRole('button', { name: /Your year/ })).toHaveAttribute('aria-current', 'step');
   await expect(page.getByRole('button', { name: /Bring your year/ })).toContainText('completed');
   await expect(page.locator('#stats .stat-card')).toHaveCount(3);
-  await eventMarkers(page).first().click();
-  const detail = page.locator('#chart-detail');
+  await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeVisible();
+  const detail = page.locator('#yg-detail');
+  await eventCards(page).nth(1).click();
+  await expect(eventCards(page).nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(detail.getByRole('heading', { name: 'Led to' })).toBeVisible();
+  await expect(detail.getByRole('heading', { name: 'Caused by' })).toBeVisible();
+  expect(await page.locator('.ev-card.in-lin').count()).toBeGreaterThan(1);
+  expect(await page.locator('.lk-group').count()).toBeGreaterThan(0);
   await detail
     .getByRole('button', { name: /^S\d-L\d+$/ })
     .first()
     .click();
   await expect(detail.locator('.evidence-line')).toBeVisible();
-  await page.getByRole('button', { name: /^Mar:/ }).click(); // month columns are focusable buttons too
-  await expect(detail.getByRole('heading', { level: 4 })).toContainText('Mar');
-  await page.getByText('View as table').click();
+  await page.getByRole('list', { name: 'Lineage paths' }).getByRole('button').first().click();
+  await detail.getByRole('button', { name: 'Clear' }).click();
+  await expect(page.locator('.ev-card.in-lin')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Table', exact: true }).click();
   await expect(page.locator('#event-table')).toBeVisible();
+  await page.getByRole('button', { name: 'Graph', exact: true }).click();
 
   // Stage 3: compact cards, thin-evidence pill, filters, private
   await nextStage(page, 'Insights');

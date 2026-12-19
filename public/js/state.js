@@ -8,6 +8,7 @@ const STORE_KEY = 'yir-state-v3';
  * @property {Array} energy   monthlyEnergy from analyze
  * @property {Array} coverage per-month item counts {month,items,thin}
  * @property {Array} events  dated moments {date,title,kind,evidenceIds} for the year graph
+ * @property {Array} links  event lineage {from,to,relation,reason,evidenceIds,strength}
  * @property {Array} stats   per-month numbers {month,journalEntries,meetingHours,spend}
  * @property {Array} chat    ask/challenge transcript entries
  * @property {string} stage  current wizard stage id
@@ -30,6 +31,7 @@ export const state = Object.assign(
     energy: [],
     coverage: [],
     events: [],
+    links: [],
     stats: [],
     chat: [],
     stage: 'bring',

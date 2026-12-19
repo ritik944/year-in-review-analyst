@@ -89,10 +89,25 @@ function analyze({ items, stats }) {
     const hit = firstOf(re);
     return hit ? [{ date: hit.date, title, kind, evidenceIds: [hit.id] }] : [];
   });
+  // Deterministic lineage: chain consecutive events (stable ids E1.. in date order); alternate evidence depth.
+  const sorted = events.sort((a, b) => a.date.localeCompare(b.date)).map((e, n) => ({ ...e, id: `E${n + 1}` }));
+  const relations = ['led_to', 'contributed_to', 'recovered_from', 'enabled'];
+  const links = sorted.slice(1).map((to, n) => {
+    const from = sorted[n];
+    const ids = [...new Set([...from.evidenceIds, ...to.evidenceIds])];
+    return {
+      from: from.id,
+      to: to.id,
+      relation: relations[n % relations.length],
+      reason: `${from.title} shaped what followed in ${to.title}.`.slice(0, 90),
+      evidenceIds: n % 2 === 0 ? ids : ids.slice(0, 1),
+    };
+  });
   return {
     insights,
     monthlyEnergy,
-    events,
+    events: sorted,
+    links,
     plan: {
       goals: [
         {

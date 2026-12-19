@@ -31,3 +31,17 @@ export function iconForSource(name) {
   if (/project|log/i.test(name)) return 'project';
   return 'journal';
 }
+
+/**
+ * Detected type label for a source chip, from extension then content.
+ * @param {string} name file name
+ * @param {string} text file contents
+ * @returns {string}
+ */
+export function detectKind(name, text = '') {
+  if (/\.ics$/i.test(name) || /BEGIN:VCALENDAR/i.test(text)) return 'Calendar';
+  if (/\.csv$/i.test(name)) return /spend|amount|expense|cost/i.test(text.split(/\r?\n/)[0] ?? '') ? 'Expenses' : 'CSV data';
+  if (/retro/i.test(name) || /^#+\s*retro/im.test(text)) return 'Retro';
+  if (/project|log|release|ticket/i.test(name)) return 'Project log';
+  return 'Journal';
+}

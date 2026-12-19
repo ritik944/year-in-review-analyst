@@ -2,13 +2,14 @@
 import { $, h, say, showError, focusHeading } from './dom.js';
 import { state, save } from './state.js';
 import { callAI, setSession } from './api.js';
-import { addSource, addFiles, loadSample, renderSources, renderTiles, MAX_FILE_BYTES } from './sources.js';
+import { addSource, addFiles, loadSample, renderSources, initDropzone, MAX_FILE_BYTES } from './sources.js';
 import { renderInsights } from './render/insights.js';
 import { renderTables } from './render/timeline.js';
 import { renderPlan } from './render/plan.js';
 import { renderChat, renderSuggestions } from './render/chat.js';
 import { renderStory, shareUrl, downloadMarkdown } from './render/story.js';
-import { renderChart, renderStats } from './chart.js';
+import { renderStats } from './stats.js';
+import { renderYearGraph, initViewToggle, refreshYearGraph } from './yearGraph.js';
 import { initStages, goStage, refreshStages } from './stages.js';
 import { icon } from './icons.js';
 
@@ -21,8 +22,10 @@ const MAX_CONTEXT = 10;
  * @param {string} label progress label
  * @param {() => Promise<HTMLElement|void>} job may return an element to focus when done
  */
-async function busy(label, job) {
+async function busy(label, job, btn = document.activeElement) {
   const main = $('main');
+  const spin = btn instanceof HTMLButtonElement && btn.id ? btn : null;
+  spin?.classList.add('loading');
   say(`${label}...`);
   showError('');
   main.setAttribute('aria-busy', 'true');
@@ -35,6 +38,7 @@ async function busy(label, job) {
     say('');
   } finally {
     main.setAttribute('aria-busy', 'false');
+    spin?.classList.remove('loading');
     save();
   }
 }
@@ -49,7 +53,7 @@ const regenButton = () =>
 
 function renderAll() {
   renderSources();
-  renderChart();
+  renderYearGraph();
   renderStats();
   renderTables();
   renderInsights(challenge);
@@ -69,6 +73,7 @@ const analyze = () =>
       energy: data.monthlyEnergy,
       coverage: data.coverage ?? [],
       events: data.events ?? [],
+      links: data.links ?? [],
       stats: data.stats ?? [],
       plan: data.plan,
       planStale: false,
@@ -179,12 +184,6 @@ function addContext() {
   say('Context note added. It will be used in every request.');
 }
 
-function openPaste(kind) {
-  $('paste-name').value = kind.paste;
-  $('paste-panel').hidden = false;
-  $('paste-text').focus();
-}
-
 // ---- Init ----
 async function init() {
   const { data } = await supabase.auth.getSession();
@@ -206,7 +205,7 @@ async function init() {
       save();
     });
   });
-  $('load-sample').prepend(icon('sparkles', { size: 20 }));
+  $('load-sample').prepend(icon('sparkles', { size: 16 }));
   $('analyze').prepend(icon('chart', { size: 20 }));
   $('story').prepend(icon('shield', { size: 16 }));
   $('stage-back').prepend(icon('back', { size: 16 }));
@@ -226,14 +225,14 @@ async function init() {
     if (e.key === 'Enter' && e.target.value.trim()) ask(e.target.value.trim());
   });
   $('add-context').addEventListener('click', addContext);
-  $('close-paste').addEventListener('click', () => ($('paste-panel').hidden = true));
+  $('close-paste').addEventListener('click', () => ($('paste-panel').open = false));
   $('add-paste').addEventListener('click', () => {
     const text = $('paste-text').value;
     if (!text.trim()) return;
     if (text.length > MAX_FILE_BYTES) return showError('Pasted text is larger than 1 MB. Please trim it.');
     if (addSource($('paste-name').value || 'pasted.md', text)) {
       $('paste-text').value = '';
-      $('paste-panel').hidden = true;
+      $('paste-panel').open = false;
     }
   });
   $('file-input').addEventListener('change', async (e) => {
@@ -241,9 +240,14 @@ async function init() {
     await addFiles([...e.target.files]);
     e.target.value = '';
   });
-  renderTiles(openPaste);
+  initDropzone();
+  $('dz-icon').append(icon('upload', { size: 24 }));
   renderSuggestions(ask);
   renderAll();
-  initStages((id) => id === 'story' && renderStory());
+  initStages((id) => {
+    if (id === 'story') renderStory();
+    if (id === 'see') refreshYearGraph();
+  });
 }
+initViewToggle();
 init();

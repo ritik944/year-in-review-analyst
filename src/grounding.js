@@ -31,6 +31,43 @@ export function groundEvents(events, validIds) {
     .slice(0, MAX_EVENTS);
 }
 
+const MAX_LINKS = 16;
+const RELATIONS = new Set(['led_to', 'contributed_to', 'recovered_from', 'enabled']);
+
+/**
+ * Ground events and their links together. Events get stable ids E1..En in final (date) order;
+ * links are remapped from the model's ids and kept only when both events exist, point forward,
+ * and cite at least one real evidence id. Strength is decided here: thin = fewer than 2 valid ids.
+ */
+export function groundEventGraph(events, links, validIds) {
+  const raw = (events ?? []).map((e, n) => ({ ...e, id: e.id || `E${n + 1}` }));
+  const kept = groundEvents(raw, validIds);
+  const byOldId = new Map();
+  kept.forEach((e, n) => {
+    if (!byOldId.has(e.id)) byOldId.set(e.id, n);
+  });
+  const grounded = kept.map((e, n) => ({ ...e, id: `E${n + 1}` }));
+  const seen = new Set();
+  const out = [];
+  for (const l of links ?? []) {
+    const from = byOldId.get(l.from);
+    const to = byOldId.get(l.to);
+    const evidenceIds = [...new Set(keepValid(l.evidenceIds, validIds))];
+    const key = `${from}>${to}`;
+    if (from == null || to == null || from >= to || !evidenceIds.length || !RELATIONS.has(l.relation) || seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      from: grounded[from].id,
+      to: grounded[to].id,
+      relation: l.relation,
+      reason: String(l.reason ?? '').slice(0, 90),
+      evidenceIds,
+      strength: evidenceIds.length >= MIN_EVIDENCE ? 'strong' : 'thin',
+    });
+  }
+  return { events: grounded, links: out.slice(0, MAX_LINKS) };
+}
+
 /** Plans may only link to insights that exist. */
 const groundPlan = (plan, insightIds) => ({
   ...plan,
@@ -48,11 +85,12 @@ export function groundOutput(task, output, validIds, knownInsightIds = new Set()
   switch (task) {
     case 'analyze': {
       const insights = output.insights.map((i) => groundInsight(i, validIds));
+      const graph = groundEventGraph(output.events, output.links, validIds);
       return {
         ...output,
         insights,
         monthlyEnergy: output.monthlyEnergy.map((m) => ({ ...m, evidenceIds: keepValid(m.evidenceIds, validIds) })),
-        events: groundEvents(output.events, validIds),
+        ...graph,
         plan: groundPlan(output.plan, new Set(insights.map((i) => i.id))),
       };
     }
