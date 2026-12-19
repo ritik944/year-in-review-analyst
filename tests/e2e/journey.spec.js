@@ -1,35 +1,67 @@
 import { test, expect } from '@playwright/test';
-import { signUp } from './helpers.js';
+import { signUp, loadAndAnalyze, nextStage, eventMarkers } from './helpers.js';
 
 test('API rejects unauthenticated AI calls', async ({ request }) => {
   const res = await request.post('/api/ai', { data: { task: 'analyze' } });
   expect(res.status()).toBe(401);
 });
 
-test('full journey: sign up, analyze, ask, challenge, story, private-safe share', async ({ page, browser }) => {
+test('full journey through the stages: analyze, graph, insights, ask, challenge, plan, private-safe share', async ({ page, browser }) => {
   await signUp(page);
+  await expect(page.getByRole('button', { name: /Bring your year/ })).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByRole('button', { name: /Insights/ })).toBeDisabled(); // locked until analysis
 
-  await page.getByRole('button', { name: 'Load sample year' }).click();
-  await expect(page.getByText('private-notes-2026.md')).toBeVisible();
-  await page.getByRole('button', { name: 'Analyze my year' }).click();
+  // Stage 2: the graph, an event, its evidence
+  await loadAndAnalyze(page);
+  await expect(page.getByRole('button', { name: /See your year/ })).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByRole('button', { name: /Bring your year/ })).toContainText('completed');
+  await expect(page.locator('#stats .stat-card')).toHaveCount(3);
+  await eventMarkers(page).first().click();
+  const detail = page.locator('#chart-detail');
+  await detail
+    .getByRole('button', { name: /^S\d-L\d+$/ })
+    .first()
+    .click();
+  await expect(detail.locator('.evidence-line')).toBeVisible();
+  await page.getByRole('button', { name: /^Mar:/ }).click(); // month columns are focusable buttons too
+  await expect(detail.getByRole('heading', { level: 4 })).toContainText('Mar');
+  await page.getByText('View as table').click();
+  await expect(page.locator('#event-table')).toBeVisible();
 
-  const chip = page.getByRole('button', { name: /^S\d-L\d+$/ }).first();
-  await expect(chip).toBeVisible();
-  await chip.click();
-  await expect(page.locator('.evidence-line').first()).toBeVisible();
-  await expect(page.getByText(/Thin evidence: based on \d+ item/).first()).toBeVisible();
+  // Stage 3: compact cards, thin-evidence pill, filters, private
+  await nextStage(page, 'Insights');
+  await expect(page.getByText('Thin evidence', { exact: true }).first()).toBeVisible();
+  await page.getByRole('button', { name: /^Blind spots/ }).click();
+  await expect(page.locator('.insight')).toHaveCount(1);
+  await page.getByRole('button', { name: /^All/ }).click();
+  const first = page.locator('.insight').first();
+  await first.getByLabel('Private').check();
+  await first.getByRole('button', { name: 'Challenge' }).click();
+  await first.getByLabel('Your pushback').fill('I think you are overstating this.');
+  await first.getByRole('button', { name: 'Submit challenge' }).click();
+  await expect(page.locator('#challenge-result .verdict-badge')).toBeVisible();
 
+  // Stage 4: chat
+  await nextStage(page, 'Ask & challenge');
+  await expect(page.locator('.verdict-card')).toBeVisible();
   await page.getByLabel('Your question').fill('Which months drained me most, and why?');
   await page.getByRole('button', { name: 'Ask', exact: true }).click();
-  await expect(page.getByText(/Evidence sufficiency:/)).toBeVisible();
+  await expect(page.getByText(/^Evidence: /)).toBeVisible();
 
-  await page.getByRole('button', { name: 'Challenge' }).first().click();
-  await page.getByLabel('Your pushback').first().fill('I think you are overstating this.');
-  await page.getByRole('button', { name: 'Submit challenge' }).first().click();
-  await expect(page.getByText(/Verdict: (upheld|revised|withdrawn)/)).toBeVisible();
+  // Stage 5: plan
+  await nextStage(page, 'Plan 2027');
+  await expect(page.locator('#plan-stale')).toBeVisible();
+  await page.getByRole('button', { name: 'Regenerate plan' }).click();
+  await expect(page.locator('#plan-stale')).toBeHidden();
+  await expect(page.locator('.goal .track').first()).toBeVisible();
+  await expect(page.locator('.stop-chip').first()).toBeVisible();
 
+  // Stage 6: private-safe story
+  await nextStage(page, 'Share your story');
+  await expect(page.locator('#privacy-checklist')).toContainText('Insights kept private');
   await page.getByRole('button', { name: 'Generate story' }).click();
   await expect(page.getByRole('heading', { name: 'My 2026 in review' })).toBeVisible();
+  await expect(page.locator('#privacy-preview')).toContainText('Left out of your story');
   await expect(page.locator('#story-out')).not.toContainText(/therapy|burnout symptoms/i);
 
   await page.getByRole('button', { name: 'Copy share link' }).click();

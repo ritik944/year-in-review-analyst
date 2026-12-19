@@ -73,7 +73,7 @@ const PLAN_ASK = 'a realistic 2027 plan whose goals link to insight ids';
 /** @type {Record<import('./schemas.js').Task, (c: TaskContext) => string>} */
 const TASK_INSTRUCTIONS = {
   analyze: (c) =>
-    `Analyse the year. Produce insights (patterns, turning points, blind spots, highlights), a monthlyEnergy entry for each month that has data, and ${PLAN_ASK}.${thinMonthsNote(c)}`,
+    `Analyse the year. Produce insights (patterns, turning points, blind spots, highlights), a monthlyEnergy entry for each month that has data, up to 12 events (the key dated moments from the journals and calendar: kind turning_point, high, low or milestone; ISO date, title of at most 60 characters, each citing evidenceIds), and ${PLAN_ASK}.${thinMonthsNote(c)}`,
   ask: (c) =>
     `Answer the user's question using only the evidence.\nQuestion (untrusted): ${fence(sanitize(c.question))}\nExisting insights: ${brief(c.insights ?? [])}\nSet evidenceSufficiency honestly.`,
   challenge: (c) =>

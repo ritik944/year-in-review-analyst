@@ -20,6 +20,17 @@ export function groundInsight(insight, validIds) {
 
 const keepValid = (ids, validIds) => (ids ?? []).filter((id) => validIds.has(id));
 
+const MAX_EVENTS = 12;
+
+/** Events must cite at least one real evidence id; the rest are dropped. Capped and sorted by date. */
+export function groundEvents(events, validIds) {
+  return (events ?? [])
+    .map((e) => ({ ...e, title: String(e.title).slice(0, 60), evidenceIds: keepValid(e.evidenceIds, validIds) }))
+    .filter((e) => e.evidenceIds.length > 0)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, MAX_EVENTS);
+}
+
 /** Plans may only link to insights that exist. */
 const groundPlan = (plan, insightIds) => ({
   ...plan,
@@ -41,6 +52,7 @@ export function groundOutput(task, output, validIds, knownInsightIds = new Set()
         ...output,
         insights,
         monthlyEnergy: output.monthlyEnergy.map((m) => ({ ...m, evidenceIds: keepValid(m.evidenceIds, validIds) })),
+        events: groundEvents(output.events, validIds),
         plan: groundPlan(output.plan, new Set(insights.map((i) => i.id))),
       };
     }

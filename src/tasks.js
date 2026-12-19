@@ -11,6 +11,21 @@ function citedEvidence(output, items) {
 }
 
 /**
+ * Per-month numbers for the sparkline cards: one row per month of the year, zeros where empty.
+ * @param {{month:string}[]} cov coverage rows (12 months)
+ * @param {Record<string,{entries:number, spend:number, meetingHours:number}>} stats
+ * @returns {{month:string, journalEntries:number, meetingHours:number, spend:number}[]}
+ */
+export function monthlySeries(cov, stats) {
+  return cov.map(({ month }) => ({
+    month,
+    journalEntries: stats[month]?.entries ?? 0,
+    meetingHours: stats[month]?.meetingHours ?? 0,
+    spend: stats[month]?.spend ?? 0,
+  }));
+}
+
+/**
  * Story: private data never reaches the model, and the output is leak-checked.
  * @param {any} req
  * @param {any} ctx
@@ -39,6 +54,7 @@ export async function runTask(req, generate) {
 
   const insightIds = new Set('insights' in req ? req.insights.map((i) => i.id) : []);
   const output = groundOutput(req.task, await generate(req.task, ctx), new Set(items.map((i) => i.id)), insightIds);
-  const withCoverage = req.task === 'analyze' ? { ...output, coverage: ctx.coverage } : output;
+  const withCoverage =
+    req.task === 'analyze' ? { ...output, coverage: ctx.coverage, stats: monthlySeries(ctx.coverage, ctx.stats) } : output;
   return { ...withCoverage, evidence: citedEvidence(output, items) };
 }

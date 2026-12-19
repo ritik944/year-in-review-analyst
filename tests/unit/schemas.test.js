@@ -37,3 +37,16 @@ test('story accepts privateEvidenceIds, challenge requires a pushback', () => {
   );
   assert.equal(RequestSchema.safeParse({ task: 'challenge', sources: [src()], insight }).success, false);
 });
+
+test('analyze output accepts events and rejects an unknown kind', async () => {
+  const { AnalyzeOutput } = await import('../../src/schemas.js');
+  const base = { insights: [], monthlyEnergy: [], plan: { goals: [], stopDoing: [] } };
+  const ok = AnalyzeOutput.parse({
+    ...base,
+    events: [{ date: '2026-06-03', title: 'Role change', kind: 'turning_point', evidenceIds: ['S1-L1'] }],
+  });
+  assert.equal(ok.events.length, 1);
+  assert.deepEqual(AnalyzeOutput.parse(base).events, []);
+  const bad = { date: '2026-06-03', title: 't', kind: 'party', evidenceIds: [] };
+  assert.equal(AnalyzeOutput.safeParse({ ...base, events: [bad] }).success, false);
+});

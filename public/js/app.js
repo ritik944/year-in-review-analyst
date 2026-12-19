@@ -1,13 +1,16 @@
-// Entry point: wires the UI to state and the AI API. All rendering lives in js/render/*.
+// Entry point: wires the UI to state, the wizard and the AI API. Rendering lives in js/render/*, js/chart.js.
 import { $, h, say, showError, focusHeading } from './dom.js';
 import { state, save } from './state.js';
 import { callAI, setSession } from './api.js';
-import { addSource, addFiles, loadSample, renderSources, MAX_FILE_BYTES } from './sources.js';
+import { addSource, addFiles, loadSample, renderSources, renderTiles, MAX_FILE_BYTES } from './sources.js';
 import { renderInsights } from './render/insights.js';
-import { renderTimeline } from './render/timeline.js';
+import { renderTables } from './render/timeline.js';
 import { renderPlan } from './render/plan.js';
+import { renderChat, renderSuggestions } from './render/chat.js';
 import { renderStory, shareUrl, downloadMarkdown } from './render/story.js';
-import { evidenceChips } from './render/chips.js';
+import { renderChart, renderStats } from './chart.js';
+import { initStages, goStage, refreshStages } from './stages.js';
+import { icon } from './icons.js';
 
 const { supabaseUrl, supabaseAnonKey } = window.APP_CONFIG;
 const supabase = window.supabase.createClient(supabaseUrl, supabaseAnonKey);
@@ -36,17 +39,25 @@ async function busy(label, job) {
   }
 }
 
-function regenButton() {
-  return h('button', { type: 'button', class: 'secondary', onclick: regeneratePlan, text: 'Regenerate plan' });
-}
+const regenButton = () =>
+  h(
+    'button',
+    { type: 'button', class: state.planStale ? '' : 'secondary', onclick: regeneratePlan },
+    icon('refresh', { size: 16 }),
+    h('span', { text: 'Regenerate plan' }),
+  );
 
 function renderAll() {
   renderSources();
-  renderTimeline();
+  renderChart();
+  renderStats();
+  renderTables();
   renderInsights(challenge);
+  renderChat();
   renderPlan(regenButton());
   renderStory();
   renderContext();
+  refreshStages();
 }
 
 // ---- Tasks ----
@@ -57,20 +68,22 @@ const analyze = () =>
       insights: data.insights,
       energy: data.monthlyEnergy,
       coverage: data.coverage ?? [],
+      events: data.events ?? [],
+      stats: data.stats ?? [],
       plan: data.plan,
       planStale: false,
     });
     renderAll();
-    return $('h-insights');
+    return goStage('see', { focus: false });
   });
 
 const regeneratePlan = () =>
   busy('Regenerating plan', async () => {
     const data = await callAI('plan', { insights: state.insights });
     Object.assign(state, { plan: data.plan, planStale: false });
-    $('challenge-result').replaceChildren();
+    $('challenge-result').hidden = true;
     renderPlan(regenButton());
-    return $('h-plan');
+    return goStage('plan', { focus: false });
   });
 
 const challenge = (insight, pushback) =>
@@ -78,26 +91,34 @@ const challenge = (insight, pushback) =>
     const data = await callAI('challenge', { insight, pushback });
     const i = state.insights.findIndex((x) => x.id === insight.id);
     const history = [...(insight.history ?? []), { verdict: data.verdict, reasoning: data.reasoning }].slice(-10);
+    const after = data.verdict === 'withdrawn' ? null : data.revisedInsight.title;
     if (data.verdict === 'withdrawn') state.insights.splice(i, 1);
     else state.insights[i] = { ...data.revisedInsight, private: insight.private, history };
+    state.chat.push({ kind: 'challenge', verdict: data.verdict, reasoning: data.reasoning, before: insight.title, after });
     state.planStale = true;
     renderInsights(challenge);
+    renderChat();
     renderPlan(regenButton());
-    $('challenge-result').replaceChildren(h('span', { text: `Verdict: ${data.verdict}. ${data.reasoning} ` }), regenButton());
-    return $('challenge-result').closest('section').querySelector('h2');
+    renderStory();
+    const box = $('challenge-result');
+    box.replaceChildren(
+      h('span', { class: `verdict-badge v-${data.verdict}`, text: `${data.verdict[0].toUpperCase()}${data.verdict.slice(1)}` }),
+      h('span', { text: ` ${insight.title} \u2192 ${after ?? 'Withdrawn'}. ` }),
+      h('span', { class: 'hint', text: data.reasoning }),
+      regenButton(),
+    );
+    box.hidden = false;
+    return box;
   });
 
 const ask = (question) =>
   busy('Asking', async () => {
     const data = await callAI('ask', { question, insights: state.insights });
-    const title = h('h4', { text: 'Answer' });
-    $('answer').replaceChildren(
-      title,
-      h('p', { text: data.answer }),
-      h('p', { class: data.evidenceSufficiency === 'thin' ? 'thin' : 'hint', text: `Evidence sufficiency: ${data.evidenceSufficiency}` }),
-      evidenceChips(data.evidenceIds),
-    );
-    return title;
+    state.chat.push({ kind: 'ask', question, answer: data.answer, evidenceIds: data.evidenceIds, sufficiency: data.evidenceSufficiency });
+    $('question').value = '';
+    renderChat();
+    goStage('ask', { focus: false });
+    return $('chat-log').querySelector('.bubble-ai:last-child');
   });
 
 const makeStory = () =>
@@ -125,7 +146,7 @@ function renderContext() {
     ...state.context.map((note, i) =>
       h(
         'li',
-        {},
+        { class: 'context-note' },
         h('span', { text: note }),
         h('button', {
           type: 'button',
@@ -158,17 +179,10 @@ function addContext() {
   say('Context note added. It will be used in every request.');
 }
 
-// ---- Step navigation: mark the section in view ----
-function trackSteps() {
-  const links = [...document.querySelectorAll('.steps a')];
-  const mark = (id) =>
-    links.forEach((a) => (a.dataset.step === id ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current')));
-  links.forEach((a) => a.addEventListener('click', () => mark(a.dataset.step)));
-  if (!('IntersectionObserver' in window)) return;
-  const io = new IntersectionObserver((entries) => entries.forEach((e) => e.isIntersecting && mark(e.target.id)), {
-    rootMargin: '-30% 0px -60% 0px',
-  });
-  links.forEach((a) => io.observe($(a.dataset.step)));
+function openPaste(kind) {
+  $('paste-name').value = kind.paste;
+  $('paste-panel').hidden = false;
+  $('paste-text').focus();
 }
 
 // ---- Init ----
@@ -192,6 +206,11 @@ async function init() {
       save();
     });
   });
+  $('load-sample').prepend(icon('sparkles', { size: 20 }));
+  $('analyze').prepend(icon('chart', { size: 20 }));
+  $('story').prepend(icon('shield', { size: 16 }));
+  $('stage-back').prepend(icon('back', { size: 16 }));
+  $('stage-next').append(icon('next', { size: 16 }));
   $('load-sample').addEventListener('click', () =>
     busy('Loading sample', async () => {
       await loadSample();
@@ -206,23 +225,25 @@ async function init() {
   $('question').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.value.trim()) ask(e.target.value.trim());
   });
-  $('suggest').addEventListener('click', () => {
-    $('question').value = 'Which months drained me most, and why?';
-    ask($('question').value);
-  });
   $('add-context').addEventListener('click', addContext);
+  $('close-paste').addEventListener('click', () => ($('paste-panel').hidden = true));
   $('add-paste').addEventListener('click', () => {
     const text = $('paste-text').value;
     if (!text.trim()) return;
     if (text.length > MAX_FILE_BYTES) return showError('Pasted text is larger than 1 MB. Please trim it.');
-    if (addSource($('paste-name').value || 'pasted.md', text)) $('paste-text').value = '';
+    if (addSource($('paste-name').value || 'pasted.md', text)) {
+      $('paste-text').value = '';
+      $('paste-panel').hidden = true;
+    }
   });
   $('file-input').addEventListener('change', async (e) => {
     showError('');
     await addFiles([...e.target.files]);
     e.target.value = '';
   });
-  trackSteps();
+  renderTiles(openPaste);
+  renderSuggestions(ask);
   renderAll();
+  initStages((id) => id === 'story' && renderStory());
 }
 init();

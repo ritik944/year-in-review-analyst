@@ -77,9 +77,22 @@ function analyze({ items, stats }) {
           ),
     };
   });
+  const dated = items.filter((i) => i.date && /^\d{4}-\d{2}-\d{2}$/.test(i.date));
+  const firstOf = (re) => dated.find((i) => re.test(i.text));
+  const eventSpecs = [
+    ['turning_point', /role|promot|lead/i, 'Role change'],
+    ['high', /shipped|proud|energi|great|launch/i, 'A high point'],
+    ['low', /exhaust|drain|late night|overwhelm|burn|tired/i, 'A low point'],
+    ['milestone', /course|finished|completed|trip|vacation|holiday/i, 'A milestone'],
+  ];
+  const events = eventSpecs.flatMap(([kind, re, title]) => {
+    const hit = firstOf(re);
+    return hit ? [{ date: hit.date, title, kind, evidenceIds: [hit.id] }] : [];
+  });
   return {
     insights,
     monthlyEnergy,
+    events,
     plan: {
       goals: [
         {
@@ -129,15 +142,13 @@ function plan({ insights }) {
   const ids = insights.map((i) => i.id);
   return {
     plan: {
-      goals: ids
-        .slice(0, 2)
-        .map((id, n) => ({
-          title: `Address insight ${id}`,
-          why: 'Regenerated from your current insights and context notes.',
-          linkedInsightIds: [id],
-          quarterlyMilestones: ['Q1: set a baseline', 'Q2: first change', 'Q3: review', 'Q4: retrospective'],
-          realisticBecause: `Goal ${n + 1} is small and scheduled, not extra workload.`,
-        })),
+      goals: ids.slice(0, 2).map((id, n) => ({
+        title: `Address insight ${id}`,
+        why: 'Regenerated from your current insights and context notes.',
+        linkedInsightIds: [id],
+        quarterlyMilestones: ['Q1: set a baseline', 'Q2: first change', 'Q3: review', 'Q4: retrospective'],
+        realisticBecause: `Goal ${n + 1} is small and scheduled, not extra workload.`,
+      })),
       stopDoing: ['Committing to goals without a review date'],
     },
   };

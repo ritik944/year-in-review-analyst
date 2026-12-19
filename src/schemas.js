@@ -28,6 +28,16 @@ export const PlanSchema = z.object({
   stopDoing: z.array(z.string()),
 });
 
+export const EVENT_KINDS = ['turning_point', 'high', 'low', 'milestone'];
+
+/** A key dated moment shown on the year graph. Each must cite evidence. */
+export const EventSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  title: z.string().max(60),
+  kind: z.enum(EVENT_KINDS),
+  evidenceIds,
+});
+
 export const AnalyzeOutput = z.object({
   insights: z.array(InsightSchema),
   monthlyEnergy: z.array(
@@ -38,6 +48,7 @@ export const AnalyzeOutput = z.object({
       evidenceIds,
     }),
   ),
+  events: z.array(EventSchema).default([]),
   plan: PlanSchema,
 });
 

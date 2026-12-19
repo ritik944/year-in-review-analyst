@@ -1,5 +1,5 @@
 /** App state persisted in localStorage. */
-const STORE_KEY = 'yir-state-v2';
+const STORE_KEY = 'yir-state-v3';
 
 /**
  * @typedef {Object} AppState
@@ -7,6 +7,12 @@ const STORE_KEY = 'yir-state-v2';
  * @property {Array} insights
  * @property {Array} energy   monthlyEnergy from analyze
  * @property {Array} coverage per-month item counts {month,items,thin}
+ * @property {Array} events  dated moments {date,title,kind,evidenceIds} for the year graph
+ * @property {Array} stats   per-month numbers {month,journalEntries,meetingHours,spend}
+ * @property {Array} chat    ask/challenge transcript entries
+ * @property {string} stage  current wizard stage id
+ * @property {string[]} visited stage ids already opened
+ * @property {string} insightFilter  'all' or an insight type
  * @property {Object|null} plan
  * @property {Object} evidence  evidence id -> {date,text}
  * @property {Object|null} story
@@ -23,6 +29,12 @@ export const state = Object.assign(
     insights: [],
     energy: [],
     coverage: [],
+    events: [],
+    stats: [],
+    chat: [],
+    stage: 'bring',
+    visited: [],
+    insightFilter: 'all',
     plan: null,
     evidence: {},
     story: null,

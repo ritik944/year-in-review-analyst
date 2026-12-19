@@ -10,10 +10,20 @@ export async function signUp(page) {
   await expect(page).toHaveURL(/app\.html/, { timeout: 20_000 });
 }
 
-/** Load the sample year and run the analysis (fake LLM). */
+/** Chart event markers are buttons named "<Kind>, <date>: <title>". */
+export const eventMarkers = (page) => page.getByRole('button', { name: /^(Turning point|High|Low|Milestone), \d{4}-\d{2}-\d{2}: / });
+
+/** Load the sample year and run the analysis (fake LLM); lands on the "See your year" stage. */
 export async function loadAndAnalyze(page) {
   await page.getByRole('button', { name: 'Load sample year' }).click();
   await expect(page.getByText('private-notes-2026.md')).toBeVisible();
   await page.getByRole('button', { name: 'Analyze my year' }).click();
-  await expect(page.getByRole('button', { name: /^S\d-L\d+$/ }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'See your year' })).toBeFocused();
+  await expect(eventMarkers(page).first()).toBeVisible();
+}
+
+/** Go to the next wizard stage and wait for its heading to take focus. */
+export async function nextStage(page, heading) {
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 2, name: heading })).toBeFocused();
 }

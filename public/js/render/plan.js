@@ -1,26 +1,48 @@
 import { $, h } from '../dom.js';
 import { state } from '../state.js';
 
-/** Render the 2027 plan. @param {HTMLElement} regenButton shown when the plan is stale */
+const stripQuarter = (s) => String(s).replace(/^\s*Q[1-4]\s*[:\-.]\s*/i, '');
+
+/** Q1-Q4 horizontal milestone track. */
+function track(milestones) {
+  return h(
+    'ol',
+    { class: 'track', 'aria-label': 'Quarterly milestones' },
+    ...milestones
+      .slice(0, 4)
+      .map((m, i) => h('li', {}, h('span', { class: 'q-dot', text: `Q${i + 1}` }), h('span', { text: stripQuarter(m) }))),
+  );
+}
+
+/** Render the 2027 plan. @param {HTMLElement} regenButton always available; highlighted when the plan is stale */
 export function renderPlan(regenButton) {
   const plan = state.plan;
-  if (!plan) return $('plan').replaceChildren(h('p', { class: 'hint', text: 'Run an analysis to see a plan.' }));
+  const byId = new Map(state.insights.map((i) => [i.id, i.title]));
+  $('plan-actions').replaceChildren(regenButton);
+  $('plan-stale').hidden = !state.planStale;
+  if (!plan) return $('plan').replaceChildren(h('p', { class: 'hint', text: 'Analyze your year to see a plan.' }));
   $('plan').replaceChildren(
-    state.planStale
-      ? h('div', { class: 'notice' }, h('p', { text: 'Your plan may be out of date after a challenge or new context.' }), regenButton)
-      : '',
     ...plan.goals.map((g) =>
       h(
-        'div',
-        { class: 'insight' },
+        'article',
+        { class: 'goal' },
         h('h4', { text: g.title }),
-        h('p', { text: g.why }),
-        h('p', { class: 'hint', text: `Linked insights: ${g.linkedInsightIds.join(', ') || 'none'}` }),
-        h('ul', {}, ...g.quarterlyMilestones.map((q) => h('li', { text: q }))),
-        h('p', { text: `Why this is realistic: ${g.realisticBecause}` }),
+        g.linkedInsightIds.length
+          ? h(
+              'p',
+              { class: 'pills' },
+              ...g.linkedInsightIds.map((id) => h('span', { class: 'pill', title: byId.get(id) ?? id, text: byId.get(id) ?? id })),
+            )
+          : '',
+        track(g.quarterlyMilestones),
+        h('p', { class: 'because' }, h('strong', { text: 'Realistic because ' }), h('span', { text: g.realisticBecause })),
       ),
     ),
-    h('h4', { text: 'Stop doing' }),
-    h('ul', {}, ...plan.stopDoing.map((s) => h('li', { text: s }))),
+    h(
+      'section',
+      { class: 'stop-doing', 'aria-labelledby': 'h-stop' },
+      h('h3', { id: 'h-stop', text: 'Stop doing' }),
+      h('ul', { class: 'chips plain' }, ...plan.stopDoing.map((s) => h('li', { class: 'stop-chip', text: s }))),
+    ),
   );
 }

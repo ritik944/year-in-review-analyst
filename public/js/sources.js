@@ -1,5 +1,7 @@
 import { $, h, say, showError } from './dom.js';
 import { state, save } from './state.js';
+import { icon } from './icons.js';
+import { SOURCE_KINDS, countItems, iconForSource } from './sourceMeta.js';
 
 export const MAX_SOURCES = 5;
 export const MAX_FILE_BYTES = 1_000_000;
@@ -58,47 +60,102 @@ export async function loadSample() {
   say(`Sample year loaded (${list.length} sources). The private notes are pre-marked Private.`);
 }
 
-/** Re-render the sources list. */
+/** Re-render the added sources as compact chips (name, item count, lock toggle, remove). */
 export function renderSources() {
   const list = $('sources');
+  $('source-count').textContent = `${state.sources.length} of ${MAX_SOURCES} sources`;
   if (!state.sources.length) {
-    list.replaceChildren(h('li', { class: 'hint', text: 'No sources yet.' }));
+    list.replaceChildren(h('li', { class: 'hint', text: 'Nothing added yet.' }));
     return;
   }
   list.replaceChildren(
     ...state.sources.map((s) => {
-      const cbId = `priv-${s.id}`;
-      return h(
+      const lock = h('button', {
+        type: 'button',
+        class: 'icon-btn',
+        'aria-pressed': String(Boolean(s.private)),
+        'aria-label': `Keep ${s.name} private`,
+        title: 'Private sources never reach your shared story',
+        onclick: () => {
+          s.private = !s.private;
+          lock.setAttribute('aria-pressed', String(s.private));
+          lock.replaceChildren(icon(s.private ? 'lock' : 'unlock', { size: 16 }));
+          chip.classList.toggle('is-private', s.private);
+          save();
+        },
+      });
+      lock.replaceChildren(icon(s.private ? 'lock' : 'unlock', { size: 16 }));
+      const n = countItems(s.name, s.text);
+      const chip = h(
         'li',
-        { class: 'source' },
-        h('span', { text: `${s.id}: ${s.name} (${s.text.length} chars)` }),
+        { class: `source-chip${s.private ? ' is-private' : ''}` },
+        icon(iconForSource(s.name), { size: 16 }),
+        h('span', { class: 'source-name', text: s.name }),
+        h('span', { class: 'source-count', text: `${n} item${n === 1 ? '' : 's'}` }),
+        lock,
         h(
-          'span',
-          { class: 'inline' },
-          h('input', {
-            type: 'checkbox',
-            id: cbId,
-            checked: s.private,
-            onchange: (e) => {
-              s.private = e.target.checked;
+          'button',
+          {
+            type: 'button',
+            class: 'icon-btn',
+            'aria-label': `Remove ${s.name}`,
+            onclick: () => {
+              state.sources = state.sources.filter((x) => x !== s);
+              renderSources();
               save();
+              $('load-sample').focus();
             },
-          }),
-          h('label', { for: cbId, text: 'Private' }),
-        ),
-        h('button', {
-          type: 'button',
-          class: 'secondary',
-          'aria-label': `Remove ${s.name}`,
-          onclick: () => {
-            state.sources = state.sources.filter((x) => x !== s);
-            renderSources();
-            save();
-            $('load-sample').focus();
           },
-          text: 'Remove',
-        }),
+          icon('x', { size: 16 }),
+        ),
       );
+      return chip;
+    }),
+  );
+}
+
+/**
+ * Render one tile per input type: icon, one-line hint, Upload/Paste buttons and a drop zone.
+ * @param {(kind: {paste: string}) => void} onPaste open the paste panel for a kind
+ */
+export function renderTiles(onPaste) {
+  $('tiles').replaceChildren(
+    ...SOURCE_KINDS.map((k) => {
+      const tile = h(
+        'li',
+        { class: 'tile' },
+        h('span', { class: 'tile-icon' }, icon(k.icon, { size: 24 })),
+        h('h3', { text: k.title }),
+        h('p', { class: 'hint small', text: k.hint }),
+        h(
+          'div',
+          { class: 'row tile-actions' },
+          h(
+            'button',
+            { type: 'button', class: 'secondary', 'aria-label': `Upload ${k.title} file`, onclick: () => $('file-input').click() },
+            icon('upload', { size: 16 }),
+            h('span', { text: 'Upload' }),
+          ),
+          h(
+            'button',
+            { type: 'button', class: 'secondary', 'aria-label': `Paste ${k.title} text`, onclick: () => onPaste(k) },
+            icon('paste', { size: 16 }),
+            h('span', { text: 'Paste' }),
+          ),
+        ),
+      );
+      tile.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        tile.classList.add('is-drop');
+      });
+      tile.addEventListener('dragleave', () => tile.classList.remove('is-drop'));
+      tile.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        tile.classList.remove('is-drop');
+        showError('');
+        await addFiles([...(e.dataTransfer?.files ?? [])]);
+      });
+      return tile;
     }),
   );
 }

@@ -45,3 +45,21 @@ export function focusHeading(el) {
 
 /** Capitalise the first letter. */
 export const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/**
+ * Create an SVG element. Attributes are set with setAttribute (CSP-safe: never the style attribute).
+ * @param {string} tag
+ * @param {Object} [attrs] `text` sets textContent; null/false skip
+ * @param {...Node} kids
+ * @returns {SVGElement}
+ */
+export function svgEl(tag, attrs = {}, ...kids) {
+  const node = document.createElementNS(SVG_NS, tag);
+  const { text, ...rest } = attrs;
+  if (text != null) node.textContent = text;
+  for (const [k, v] of Object.entries(rest)) if (v != null && v !== false) node.setAttribute(k, String(v));
+  node.append(...kids);
+  return node;
+}
