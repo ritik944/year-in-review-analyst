@@ -1,0 +1,74 @@
+// @ts-check
+/** Deterministic fixtures that cite real evidence ids from the input (stable E2E). */
+
+const pick = (items, re, limit = 4) => items.filter((i) => re.test(i.text)).slice(0, limit).map((i) => i.id);
+const firstIds = (items, n) => items.slice(0, n).map((i) => i.id);
+const monthName = (m) => new Date(`${m}-01T00:00:00Z`).toLocaleString('en', { month: 'long', timeZone: 'UTC' });
+
+function analyze({ items, stats }) {
+  const months = Object.keys(stats).sort();
+  const thinMonth = [...months].sort((a, b) => stats[a].entries - stats[b].entries)[0];
+  const drainRe = /meeting|late night|exhaust|drain|tired|overwhelm|burn|takeout|delivery/i;
+  const energyIds = (m) => items.filter((i) => i.month === m && drainRe.test(i.text)).slice(0, 3).map((i) => i.id);
+  const summerIds = items.filter((i) => ['2026-07', '2026-08', '2026-09'].includes(i.month)).slice(0, 3).map((i) => i.id);
+  const insights = [
+    { id: 'I1', type: 'pattern', title: 'Meeting overload and late nights precede low-energy stretches', explanation: 'Entries mentioning back-to-back meetings and late nights cluster in the months that read as draining.', evidenceIds: pick(items, drainRe) , confidence: 'high', evidenceNote: 'Several dated entries agree.' },
+    { id: 'I2', type: 'turning_point', title: 'The June role change shifted the tone of the year', explanation: 'Entries around the role change describe new scope and a different relationship with work.', evidenceIds: pick(items, /role|promot|lead/i), confidence: 'medium', evidenceNote: 'Two or more entries describe the change.' },
+    { id: 'I3', type: 'blind_spot', title: 'No time off from July to September', explanation: 'Entries across summer show continuous work with no break logged.', evidenceIds: summerIds, confidence: 'medium', evidenceNote: 'Absence of evidence is not proof; no break was logged in these sources.' },
+    { id: 'I4', type: 'highlight', title: thinMonth ? `${monthName(thinMonth)} is barely documented` : 'Sparse records in some months', explanation: 'Very little was recorded for this month, so any conclusion about it would be a guess.', evidenceIds: items.filter((i) => i.month === thinMonth).slice(0, 1).map((i) => i.id), confidence: 'high', evidenceNote: '' },
+  ].map((i) => (i.evidenceIds.length ? i : { ...i, evidenceIds: firstIds(items, 2) }));
+  const monthlyEnergy = months.map((m) => {
+    const drained = energyIds(m).length >= 2;
+    return { month: m, level: drained ? 'drained' : stats[m].entries === 1 ? 'neutral' : 'energized', reason: drained ? 'Entries describe meeting load, late nights or stress.' : 'No strong drain signals in the entries.', evidenceIds: energyIds(m).length ? energyIds(m) : firstIds(items.filter((i) => i.month === m), 2) };
+  });
+  return {
+    insights,
+    monthlyEnergy,
+    plan: {
+      goals: [
+        { title: 'Protect two meeting-free days a week', why: 'Meeting overload tracks with drained months.', linkedInsightIds: ['I1'], quarterlyMilestones: ['Q1: block focus days', 'Q2: review calendar load', 'Q3: hold the line before summer', 'Q4: retrospective'], realisticBecause: 'It changes calendar defaults rather than adding new work.' },
+        { title: 'Take a real break each quarter', why: 'No time off was logged in summer.', linkedInsightIds: ['I3'], quarterlyMilestones: ['Q1: book dates', 'Q2: one long weekend', 'Q3: one week off', 'Q4: one week off'], realisticBecause: 'Booked in advance, one week at a time.' },
+      ],
+      stopDoing: ['Scheduling late-night deadline pushes', 'Saying yes to meetings without an agenda'],
+    },
+  };
+}
+
+function ask({ question, items, insights }) {
+  const source = insights.find((i) => i.id === 'I1') ?? insights[0];
+  const evidenceIds = source?.evidenceIds?.length ? source.evidenceIds : firstIds(items, 2);
+  return { answer: `Based on the cited entries (question: "${question.slice(0, 80)}"), the most draining stretches coincide with meeting overload and late nights. Months with only a handful of entries cannot be judged reliably.`, evidenceIds, evidenceSufficiency: evidenceIds.length >= 3 ? 'sufficient' : 'partial' };
+}
+
+function challenge({ insight, pushback }) {
+  return {
+    verdict: 'revised',
+    reasoning: `Your pushback ("${pushback.slice(0, 80)}") is partly fair: the evidence supports the pattern but not its full strength, so confidence is lowered.`,
+    revisedInsight: { ...insight, confidence: 'medium', explanation: `${insight.explanation} (Revised after challenge: treat as likely, not certain.)`, evidenceNote: 'Revised after user challenge.' },
+  };
+}
+
+function plan({ insights }) {
+  const ids = insights.map((i) => i.id);
+  return {
+    plan: {
+      goals: ids.slice(0, 2).map((id, n) => ({ title: `Address insight ${id}`, why: 'Regenerated from your current insights and context notes.', linkedInsightIds: [id], quarterlyMilestones: ['Q1: set a baseline', 'Q2: first change', 'Q3: review', 'Q4: retrospective'], realisticBecause: `Goal ${n + 1} is small and scheduled, not extra workload.` })),
+      stopDoing: ['Committing to goals without a review date'],
+    },
+  };
+}
+
+function story({ insights }) {
+  return {
+    title: 'My 2026 in review',
+    sections: [
+      { heading: 'The shape of the year', body: 'A year of growth with real costs, told honestly.' },
+      ...insights.slice(0, 4).map((i) => ({ heading: i.title, body: i.explanation })),
+      { heading: 'Looking ahead', body: 'In 2027: fewer meetings, real breaks, and clearer records.' },
+    ],
+  };
+}
+
+const TASKS = { analyze, ask, challenge, plan, story };
+/** @type {(task: import('../schemas.js').Task, ctx: any) => Promise<any>} */
+export const generate = async (task, ctx) => TASKS[task](ctx);

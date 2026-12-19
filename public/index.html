@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Year-in-Review Analyst - Sign in</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to main content</a>
+  <main id="main" class="narrow">
+    <h1>Year-in-Review Analyst</h1>
+    <p class="lead">Turn your year of notes, calendars and spending into honest, evidence-backed reflection, a realistic plan, and a story you can share without leaking anything private.</p>
+    <form id="auth-form" class="card" novalidate>
+      <h2>Sign in or create an account</h2>
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="email" required>
+      <label for="password">Password (min 6 characters)</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" minlength="6" required>
+      <div class="row">
+        <button type="submit" id="signin">Sign in</button>
+        <button type="button" id="signup" class="secondary">Sign up</button>
+      </div>
+      <p id="auth-status" role="status" aria-live="polite"></p>
+    </form>
+  </main>
+  <footer class="foot"><p class="hint">Your data stays private to your account.</p></footer>
+  <script src="/config.js"></script>
+  <script src="/vendor/supabase.js"></script>
+  <script type="module" src="/js/auth.js"></script>
+</body>
+</html>

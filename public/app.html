@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Year-in-Review Analyst</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to main content</a>
+  <header class="bar">
+    <h1>Year-in-Review Analyst</h1>
+    <div class="row"><span id="user-email"></span> <button type="button" id="signout" class="secondary">Sign out</button></div>
+  </header>
+  <nav aria-label="Steps" class="steps">
+    <ol>
+      <li><a href="#step-data" data-step="step-data">1 Data</a></li>
+      <li><a href="#step-insights" data-step="step-insights">2 Insights</a></li>
+      <li><a href="#step-ask" data-step="step-ask">3 Ask &amp; Challenge</a></li>
+      <li><a href="#step-plan" data-step="step-plan">4 Plan 2027</a></li>
+      <li><a href="#step-story" data-step="step-story">5 Private story</a></li>
+    </ol>
+  </nav>
+  <main id="main" tabindex="-1">
+    <p id="status" role="status" aria-live="polite" class="status"></p>
+    <p id="error" role="alert" class="error"></p>
+
+    <section id="step-data" aria-labelledby="h-data" class="card">
+      <h2 id="h-data">1. Bring your year</h2>
+      <fieldset>
+        <legend>Review type</legend>
+        <label><input type="radio" name="reviewType" value="personal" checked> Personal</label>
+        <label><input type="radio" name="reviewType" value="team"> Team</label>
+      </fieldset>
+      <div class="row">
+        <button type="button" id="load-sample">Load sample year</button>
+        <label class="file" for="file-input">Upload .md, .txt, .csv or .ics (max 1 MB each)</label>
+        <input id="file-input" type="file" accept=".md,.txt,.csv,.ics" multiple>
+      </div>
+      <details>
+        <summary>Paste text instead</summary>
+        <label for="paste-name">Source name</label>
+        <input id="paste-name" value="pasted-notes.md">
+        <label for="paste-text">Text</label>
+        <textarea id="paste-text" rows="5"></textarea>
+        <button type="button" id="add-paste" class="secondary">Add pasted source</button>
+      </details>
+      <h3>Sources (max 5)</h3>
+      <ul id="sources" class="plain"></ul>
+      <button type="button" id="analyze">Analyze my year</button>
+    </section>
+
+    <section id="step-insights" aria-labelledby="h-insights" aria-busy="false">
+      <h2 id="h-insights">2. Insights</h2>
+      <p class="hint">Every insight cites evidence. Open a chip to see the exact source line.</p>
+      <div class="card">
+        <h3>Month by month</h3>
+        <ol id="month-strip" class="strip plain" aria-label="Months of 2026"></ol>
+        <div id="month-detail"></div>
+        <details>
+          <summary>View timeline as a table</summary>
+          <div class="table-wrap"><table id="month-table"></table></div>
+        </details>
+      </div>
+      <h3>Patterns, turning points and blind spots</h3>
+      <p id="challenge-result" class="verdict"></p>
+      <div id="insights"></div>
+    </section>
+
+    <section id="step-ask" aria-labelledby="h-ask" class="card">
+      <h2 id="h-ask">3. Ask &amp; Challenge</h2>
+      <h3 id="h-question">Ask anything</h3>
+      <label for="question">Your question</label>
+      <input id="question" maxlength="1000">
+      <div class="row">
+        <button type="button" id="ask">Ask</button>
+        <button type="button" id="suggest" class="secondary">Which months drained me most, and why?</button>
+      </div>
+      <div id="answer"></div>
+      <h3>Add context the AI missed</h3>
+      <p class="hint">Use "Challenge" on any insight card in step 2 to push back. Notes here are sent with every request.</p>
+      <label for="context-text">Context note (max 500 characters)</label>
+      <textarea id="context-text" rows="3" maxlength="500"></textarea>
+      <button type="button" id="add-context" class="secondary">Add note</button>
+      <ul id="context-list" class="plain" aria-label="Context notes"></ul>
+    </section>
+
+    <section id="step-plan" aria-labelledby="h-plan" class="card">
+      <h2 id="h-plan">4. Plan 2027</h2>
+      <div id="plan"></div>
+    </section>
+
+    <section id="step-story" aria-labelledby="h-story" class="card">
+      <h2 id="h-story">5. Private story</h2>
+      <p class="hint">Anything marked Private (sources, insights or single evidence lines) is removed on the server before the story is written.</p>
+      <p id="privacy-preview" class="verdict"></p>
+      <div class="row">
+        <button type="button" id="story">Generate story</button>
+        <button type="button" id="copy-link" class="secondary" disabled>Copy share link</button>
+        <button type="button" id="download-md" class="secondary" disabled>Download as Markdown</button>
+      </div>
+      <output id="share-url" class="hint"></output>
+      <article id="story-out"></article>
+    </section>
+  </main>
+  <footer class="foot"><p class="hint">Your data stays in this browser except when sent for analysis. Private items are never shared.</p></footer>
+  <script src="/config.js"></script>
+  <script src="/vendor/supabase.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
