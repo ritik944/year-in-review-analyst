@@ -6,7 +6,7 @@ test('API rejects unauthenticated AI calls', async ({ request }) => {
 });
 
 test('full journey: sign up, analyze, ask, challenge, story, private-safe share', async ({ page, browser }) => {
-  const email = `e2e+${Date.now()}@${process.env.E2E_EMAIL_DOMAIN ?? "example.com"}`; // Supabase may reject example.com
+  const email = `yira.e2e.${Date.now()}@${process.env.E2E_EMAIL_DOMAIN ?? "gmail.com"}`;
   await page.goto('/');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel(/Password/).fill('Sup3r-secret-pw!');

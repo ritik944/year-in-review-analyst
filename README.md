@@ -2,7 +2,7 @@
 
 A GenAI assistant that turns a person's or team's year (journal notes, calendar exports, expense/activity CSVs, project logs, retros) into honest, evidence-backed reflection: patterns, turning points and blind spots, each tied to specific source lines, with a plain admission when evidence is thin. Ask it anything, challenge its conclusions, then turn the findings into a realistic 2027 plan and a shareable story that omits anything you mark private.
 
-**Live:** `<RENDER_URL>`  
+**Live:** https://dmro-demo.onrender.com  
 **Try it:** Sign up with any email, click **Load sample year**, then **Analyze my year**.
 
 ## Requirement -> feature -> file
