@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Year-in-Review Analyst</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="bar">
+    <h1>Year-in-Review Analyst</h1>
+    <div><span id="user-email"></span> <button id="signout" class="secondary">Sign out</button></div>
+  </header>
+  <main>
+    <p id="status" role="status" aria-live="polite" class="status"></p>
+
+    <section aria-labelledby="h-data" class="card">
+      <h2 id="h-data">1. Bring your year</h2>
+      <fieldset>
+        <legend>Review type</legend>
+        <label><input type="radio" name="reviewType" value="personal" checked> Personal</label>
+        <label><input type="radio" name="reviewType" value="team"> Team</label>
+      </fieldset>
+      <div class="row">
+        <button id="load-sample">Load sample year</button>
+        <label class="file">Upload .md, .txt or .csv <input id="file-input" type="file" accept=".md,.txt,.csv" multiple></label>
+      </div>
+      <details>
+        <summary>Paste text instead</summary>
+        <label for="paste-name">Source name</label>
+        <input id="paste-name" value="pasted-notes.md">
+        <label for="paste-text">Text</label>
+        <textarea id="paste-text" rows="5"></textarea>
+        <button id="add-paste" class="secondary">Add pasted source</button>
+      </details>
+      <h3>Sources (max 5)</h3>
+      <ul id="sources" class="plain"></ul>
+      <button id="analyze">Analyze my year</button>
+    </section>
+
+    <section aria-labelledby="h-insights" aria-live="polite" aria-busy="false" id="insights-section">
+      <h2 id="h-insights">2. Insights</h2>
+      <p class="hint">Every insight cites evidence. Open a chip to see the exact source line.</p>
+      <p id="challenge-result" class="verdict" role="status" aria-live="polite"></p>
+      <div id="insights"></div>
+    </section>
+
+    <section aria-labelledby="h-energy" class="card">
+      <h2 id="h-energy">Monthly energy</h2>
+      <ul id="energy" class="plain"></ul>
+    </section>
+
+    <section aria-labelledby="h-plan" class="card">
+      <h2 id="h-plan">Plan 2027</h2>
+      <div id="plan"></div>
+    </section>
+
+    <section aria-labelledby="h-ask" class="card">
+      <h2 id="h-ask">Ask anything</h2>
+      <label for="question">Your question</label>
+      <input id="question" maxlength="1000">
+      <div class="row">
+        <button id="ask">Ask</button>
+        <button id="suggest" class="secondary">Which months drained me most, and why?</button>
+      </div>
+      <div id="answer" aria-live="polite"></div>
+    </section>
+
+    <section aria-labelledby="h-story" class="card">
+      <h2 id="h-story">Shareable story</h2>
+      <p class="hint">Sources and insights marked Private are removed on the server before the story is written.</p>
+      <div class="row">
+        <button id="story">Generate story</button>
+        <button id="copy-link" class="secondary" disabled>Copy share link</button>
+      </div>
+      <output id="share-url" class="hint"></output>
+      <article id="story-out" aria-live="polite"></article>
+    </section>
+  </main>
+  <script src="/config.js"></script>
+  <script src="/vendor/supabase.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
