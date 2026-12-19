@@ -34,4 +34,6 @@ export class LruCache {
 
 /** Cache key: per user, per task, over the validated request payload. */
 export const cacheKey = (userId, task, payload) =>
-  createHash('sha256').update(`${userId}\n${task}\n${JSON.stringify(payload)}`).digest('hex');
+  createHash('sha256')
+    .update(`${userId}\n${task}\n${JSON.stringify(payload)}`)
+    .digest('hex');

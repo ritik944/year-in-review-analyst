@@ -38,7 +38,10 @@ export function addSource(name, text, isPrivate = false) {
 export async function addFiles(files) {
   for (const f of files) {
     const problem = validateFile(f);
-    if (problem) { showError(problem); continue; }
+    if (problem) {
+      showError(problem);
+      continue;
+    }
     if (!addSource(f.name, await f.text())) break;
   }
 }
@@ -62,16 +65,40 @@ export function renderSources() {
     list.replaceChildren(h('li', { class: 'hint', text: 'No sources yet.' }));
     return;
   }
-  list.replaceChildren(...state.sources.map((s) => {
-    const cbId = `priv-${s.id}`;
-    return h('li', { class: 'source' },
-      h('span', { text: `${s.id}: ${s.name} (${s.text.length} chars)` }),
-      h('span', { class: 'inline' },
-        h('input', { type: 'checkbox', id: cbId, checked: s.private, onchange: (e) => { s.private = e.target.checked; save(); } }),
-        h('label', { for: cbId, text: 'Private' })),
-      h('button', { type: 'button', class: 'secondary', 'aria-label': `Remove ${s.name}`, onclick: () => {
-        state.sources = state.sources.filter((x) => x !== s);
-        renderSources(); save(); $('load-sample').focus();
-      }, text: 'Remove' }));
-  }));
+  list.replaceChildren(
+    ...state.sources.map((s) => {
+      const cbId = `priv-${s.id}`;
+      return h(
+        'li',
+        { class: 'source' },
+        h('span', { text: `${s.id}: ${s.name} (${s.text.length} chars)` }),
+        h(
+          'span',
+          { class: 'inline' },
+          h('input', {
+            type: 'checkbox',
+            id: cbId,
+            checked: s.private,
+            onchange: (e) => {
+              s.private = e.target.checked;
+              save();
+            },
+          }),
+          h('label', { for: cbId, text: 'Private' }),
+        ),
+        h('button', {
+          type: 'button',
+          class: 'secondary',
+          'aria-label': `Remove ${s.name}`,
+          onclick: () => {
+            state.sources = state.sources.filter((x) => x !== s);
+            renderSources();
+            save();
+            $('load-sample').focus();
+          },
+          text: 'Remove',
+        }),
+      );
+    }),
+  );
 }

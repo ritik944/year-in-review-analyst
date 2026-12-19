@@ -27,7 +27,9 @@ export function loadConfig(env = process.env) {
   const invalid = parsed.success ? [] : parsed.error.issues.map((i) => i.path.join('.'));
   if (parsed.success && !fakeLlm && !parsed.data.ANTHROPIC_API_KEY) invalid.push('ANTHROPIC_API_KEY (or set LLM_MODE=fake)');
   if (!parsed.success || invalid.length) {
-    throw new Error(`Invalid environment configuration. Missing or invalid variables: ${[...new Set(invalid)].join(', ')}. See .env.example.`);
+    throw new Error(
+      `Invalid environment configuration. Missing or invalid variables: ${[...new Set(invalid)].join(', ')}. See .env.example.`,
+    );
   }
   const e = parsed.data;
   return {

@@ -6,7 +6,8 @@ export const isEvidencePrivate = (id) => state.privateEvidenceIds.includes(id);
 /** Mark/unmark an evidence line private. */
 export function setEvidencePrivate(id, value) {
   const set = new Set(state.privateEvidenceIds);
-  if (value) set.add(id); else set.delete(id);
+  if (value) set.add(id);
+  else set.delete(id);
   state.privateEvidenceIds = [...set];
   save();
 }

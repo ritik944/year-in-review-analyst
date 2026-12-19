@@ -6,7 +6,9 @@ import { privacySummary } from '../privacy.js';
 export function encodeStory(story) {
   const bytes = new TextEncoder().encode(JSON.stringify(story));
   let bin = '';
-  bytes.forEach((b) => { bin += String.fromCharCode(b); });
+  bytes.forEach((b) => {
+    bin += String.fromCharCode(b);
+  });
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
@@ -35,6 +37,8 @@ export function renderStory() {
   $('download-md').disabled = !has;
   $('privacy-preview').textContent = has ? privacySummary(state.excluded) : 'Generate a story to preview what is left out.';
   if (!has) return $('story-out').replaceChildren();
-  $('story-out').replaceChildren(h('h3', { id: 'story-title', text: state.story.title }),
-    ...state.story.sections.flatMap((s) => [h('h4', { text: s.heading }), h('p', { text: s.body })]));
+  $('story-out').replaceChildren(
+    h('h3', { id: 'story-title', text: state.story.title }),
+    ...state.story.sections.flatMap((s) => [h('h4', { text: s.heading }), h('p', { text: s.body })]),
+  );
 }

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { signUp } from './helpers.js';
 
 test('API rejects unauthenticated AI calls', async ({ request }) => {
   const res = await request.post('/api/ai', { data: { task: 'analyze' } });
@@ -6,12 +7,7 @@ test('API rejects unauthenticated AI calls', async ({ request }) => {
 });
 
 test('full journey: sign up, analyze, ask, challenge, story, private-safe share', async ({ page, browser }) => {
-  const email = `yira.e2e.${Date.now()}@${process.env.E2E_EMAIL_DOMAIN ?? "gmail.com"}`;
-  await page.goto('/');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel(/Password/).fill('Sup3r-secret-pw!');
-  await page.getByRole('button', { name: 'Sign up' }).click();
-  await expect(page).toHaveURL(/app\.html/, { timeout: 20_000 });
+  await signUp(page);
 
   await page.getByRole('button', { name: 'Load sample year' }).click();
   await expect(page.getByText('private-notes-2026.md')).toBeVisible();

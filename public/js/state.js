@@ -19,17 +19,35 @@ const STORE_KEY = 'yir-state-v2';
 /** @type {AppState} */
 export const state = Object.assign(
   {
-    sources: [], insights: [], energy: [], coverage: [], plan: null, evidence: {},
-    story: null, excluded: null, context: [], privateEvidenceIds: [], planStale: false, reviewType: 'personal',
+    sources: [],
+    insights: [],
+    energy: [],
+    coverage: [],
+    plan: null,
+    evidence: {},
+    story: null,
+    excluded: null,
+    context: [],
+    privateEvidenceIds: [],
+    planStale: false,
+    reviewType: 'personal',
   },
   safeParse(localStorage.getItem(STORE_KEY)),
 );
 
 function safeParse(raw) {
-  try { return JSON.parse(raw ?? '{}') ?? {}; } catch { return {}; }
+  try {
+    return JSON.parse(raw ?? '{}') ?? {};
+  } catch {
+    return {};
+  }
 }
 
 /** Persist state (quota errors are ignored: the app still works in memory). */
 export function save() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch { /* storage full or disabled */ }
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  } catch {
+    /* storage full or disabled */
+  }
 }

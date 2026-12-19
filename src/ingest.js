@@ -64,7 +64,10 @@ function ingestText(sourceId, lines) {
     const date = line.match(DATE_RE)?.[0];
     if (date) {
       flush();
-      const rest = line.replace(/^#+\s*/, '').replace(DATE_RE, '').replace(/^[\s:\-–]+/, '');
+      const rest = line
+        .replace(/^#+\s*/, '')
+        .replace(DATE_RE, '')
+        .replace(/^[\s:\-–]+/, '');
       current = { id: `${sourceId}-L${idx + 1}`, sourceId, date, month: monthOf(date), text: rest };
     } else if (line.trim()) {
       if (!current) current = { id: `${sourceId}-L${idx + 1}`, sourceId, date: null, month: null, text: '' };
@@ -107,7 +110,13 @@ function ingestIcs(sourceId, lines) {
       const end = parseIcsDate(event.props.DTEND);
       const hours = start && end && !start.allDay ? Math.round(((end.ms - start.ms) / 3_600_000) * 100) / 100 : undefined;
       const summary = clip(unescapeIcs(event.props.SUMMARY ?? 'Untitled event'));
-      const item = { id: `${sourceId}-L${event.n}`, sourceId, date: start?.date ?? null, month: monthOf(start?.date ?? null), text: hours > 0 ? `${summary} (${hours}h)` : summary };
+      const item = {
+        id: `${sourceId}-L${event.n}`,
+        sourceId,
+        date: start?.date ?? null,
+        month: monthOf(start?.date ?? null),
+        text: hours > 0 ? `${summary} (${hours}h)` : summary,
+      };
       if (hours > 0) item.hours = hours;
       items.push(item);
       event = null;

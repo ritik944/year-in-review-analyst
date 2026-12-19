@@ -24,7 +24,8 @@ function showMonth(row) {
     h('h4', { text: `${row.month}: ${lv.icon} ${lv.label}` }),
     h('p', { text: row.reason }),
     row.thin ? h('p', { class: 'thin', text: 'Thin data: few items support this month.' }) : '',
-    evidenceChips(row.evidenceIds));
+    evidenceChips(row.evidenceIds),
+  );
 }
 
 /** Render the 12-month strip plus an accessible data table. */
@@ -39,13 +40,23 @@ export function renderTimeline() {
   }
   const buttons = rows.map((row) => {
     const lv = levelOf(row);
-    const btn = h('button', { type: 'button', class: `month ${String(row.level).toLowerCase()}`, 'aria-pressed': 'false',
-      'aria-label': `${row.month}: ${lv.label}, ${row.items ?? 'unknown'} items${row.thin ? ', thin data' : ''}`,
-      onclick: () => { buttons.forEach((b) => b.setAttribute('aria-pressed', 'false')); btn.setAttribute('aria-pressed', 'true'); showMonth(row); } },
+    const btn = h(
+      'button',
+      {
+        type: 'button',
+        class: `month ${String(row.level).toLowerCase()}`,
+        'aria-pressed': 'false',
+        onclick: () => {
+          buttons.forEach((b) => b.setAttribute('aria-pressed', 'false'));
+          btn.setAttribute('aria-pressed', 'true');
+          showMonth(row);
+        },
+      },
       h('span', { class: 'm-name', text: monthName(row.month) }),
       h('span', { class: 'm-level', text: `${lv.icon} ${lv.label}` }),
       h('span', { class: 'm-items', text: `${row.items ?? '?'} items` }),
-      row.thin ? h('span', { class: 'm-thin', text: 'Thin data' }) : '');
+      row.thin ? h('span', { class: 'm-thin', text: 'Thin data' }) : '',
+    );
     return btn;
   });
   strip.replaceChildren(...buttons.map((b) => h('li', {}, b)));
@@ -53,10 +64,20 @@ export function renderTimeline() {
   $('month-table').replaceChildren(
     h('caption', { text: 'Monthly energy, item counts and data coverage' }),
     h('thead', {}, h('tr', {}, ...['Month', 'Energy', 'Items', 'Coverage', 'Why'].map((t) => h('th', { scope: 'col', text: t })))),
-    h('tbody', {}, ...rows.map((r) => h('tr', {},
-      h('th', { scope: 'row', text: r.month }),
-      h('td', { text: `${levelOf(r).icon} ${levelOf(r).label}` }),
-      h('td', { text: String(r.items ?? 'n/a') }),
-      h('td', { text: r.thin ? 'Thin data' : 'OK' }),
-      h('td', { text: r.reason })))));
+    h(
+      'tbody',
+      {},
+      ...rows.map((r) =>
+        h(
+          'tr',
+          {},
+          h('th', { scope: 'row', text: r.month }),
+          h('td', { text: `${levelOf(r).icon} ${levelOf(r).label}` }),
+          h('td', { text: String(r.items ?? 'n/a') }),
+          h('td', { text: r.thin ? 'Thin data' : 'OK' }),
+          h('td', { text: r.reason }),
+        ),
+      ),
+    ),
+  );
 }

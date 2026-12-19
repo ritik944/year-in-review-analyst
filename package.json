@@ -10,7 +10,13 @@
   "scripts": {
     "start": "node server.js",
     "e2e": "playwright test",
-    "typecheck": "tsc -p jsconfig.json"
+    "typecheck": "tsc -p jsconfig.json",
+    "test": "node --test \"tests/unit/*.test.js\"",
+    "test:coverage": "node --test --experimental-test-coverage \"tests/unit/*.test.js\"",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "check": "npm run lint && npm run typecheck && npm test",
+    "demo:record": "node scripts/record-demo.js"
   },
   "license": "MIT",
   "dependencies": {
@@ -24,10 +30,15 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
     "@types/compression": "^1.8.1",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
     "typescript": "^7.1.2"
   }
 }
