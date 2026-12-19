@@ -1,3 +1,4 @@
+// @ts-check
 /** Deterministic fixtures that cite real evidence ids from the input (stable E2E). */
 
 const pick = (items, re, limit = 4) => items.filter((i) => re.test(i.text)).slice(0, limit).map((i) => i.id);
@@ -47,6 +48,16 @@ function challenge({ insight, pushback }) {
   };
 }
 
+function plan({ insights }) {
+  const ids = insights.map((i) => i.id);
+  return {
+    plan: {
+      goals: ids.slice(0, 2).map((id, n) => ({ title: `Address insight ${id}`, why: 'Regenerated from your current insights and context notes.', linkedInsightIds: [id], quarterlyMilestones: ['Q1: set a baseline', 'Q2: first change', 'Q3: review', 'Q4: retrospective'], realisticBecause: `Goal ${n + 1} is small and scheduled, not extra workload.` })),
+      stopDoing: ['Committing to goals without a review date'],
+    },
+  };
+}
+
 function story({ insights }) {
   return {
     title: 'My 2026 in review',
@@ -58,5 +69,6 @@ function story({ insights }) {
   };
 }
 
-const TASKS = { analyze, ask, challenge, story };
+const TASKS = { analyze, ask, challenge, plan, story };
+/** @type {(task: import('../schemas.js').Task, ctx: any) => Promise<any>} */
 export const generate = async (task, ctx) => TASKS[task](ctx);

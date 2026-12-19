@@ -1,3 +1,4 @@
+// @ts-check
 import { z } from 'zod';
 
 const evidenceIds = z.array(z.string()).default([]);
@@ -14,6 +15,19 @@ export const InsightSchema = z.object({
   private: z.boolean().optional(),
 });
 
+export const PlanSchema = z.object({
+  goals: z.array(
+    z.object({
+      title: z.string(),
+      why: z.string(),
+      linkedInsightIds: z.array(z.string()).default([]),
+      quarterlyMilestones: z.array(z.string()),
+      realisticBecause: z.string(),
+    }),
+  ),
+  stopDoing: z.array(z.string()),
+});
+
 export const AnalyzeOutput = z.object({
   insights: z.array(InsightSchema),
   monthlyEnergy: z.array(
@@ -24,19 +38,10 @@ export const AnalyzeOutput = z.object({
       evidenceIds,
     }),
   ),
-  plan: z.object({
-    goals: z.array(
-      z.object({
-        title: z.string(),
-        why: z.string(),
-        linkedInsightIds: z.array(z.string()).default([]),
-        quarterlyMilestones: z.array(z.string()),
-        realisticBecause: z.string(),
-      }),
-    ),
-    stopDoing: z.array(z.string()),
-  }),
+  plan: PlanSchema,
 });
+
+export const PlanOutput = z.object({ plan: PlanSchema });
 
 export const AskOutput = z.object({
   answer: z.string(),
@@ -60,6 +65,7 @@ export const OUTPUT_SCHEMAS = {
   analyze: AnalyzeOutput,
   ask: AskOutput,
   challenge: ChallengeOutput,
+  plan: PlanOutput,
   story: StoryOutput,
 };
 
@@ -73,16 +79,19 @@ const SourceSchema = z.object({
 const sources = z.array(SourceSchema).min(1).max(5);
 const reviewType = z.enum(['personal', 'team']).default('personal');
 const insights = z.array(InsightSchema).max(40).default([]);
+/** User-supplied corrections/context notes, passed to every task as labeled user context. */
+const context = z.array(z.string().max(500)).max(10).default([]);
+/** Item-level privacy: evidence ids excluded from the shareable story. */
+const privateEvidenceIds = z.array(z.string()).max(500).default([]);
+const base = { reviewType, sources, context };
 
 export const RequestSchema = z.discriminatedUnion('task', [
-  z.object({ task: z.literal('analyze'), reviewType, sources }),
-  z.object({ task: z.literal('ask'), reviewType, sources, question: z.string().min(2).max(1000), insights }),
-  z.object({
-    task: z.literal('challenge'),
-    reviewType,
-    sources,
-    insight: InsightSchema,
-    pushback: z.string().min(2).max(2000),
-  }),
-  z.object({ task: z.literal('story'), reviewType, sources, insights }),
+  z.object({ task: z.literal('analyze'), ...base }),
+  z.object({ task: z.literal('ask'), ...base, question: z.string().min(2).max(1000), insights }),
+  z.object({ task: z.literal('challenge'), ...base, insight: InsightSchema, pushback: z.string().min(2).max(2000) }),
+  z.object({ task: z.literal('plan'), ...base, insights }),
+  z.object({ task: z.literal('story'), ...base, insights, privateEvidenceIds }),
 ]);
+
+/** @typedef {z.infer<typeof RequestSchema>} AiRequest */
+/** @typedef {'analyze'|'ask'|'challenge'|'plan'|'story'} Task */

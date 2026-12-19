@@ -1,3 +1,4 @@
+// Renders a shared story. Uses textContent only; the story comes from the URL fragment.
 const root = document.getElementById('story');
 
 /** Decode base64url(JSON) from the URL fragment. */
@@ -21,6 +22,7 @@ try {
     section.append(el('h2', String(s.heading)), el('p', String(s.body)));
     root.append(section);
   }
+  document.title = String(story.title);
 } catch {
-  root.replaceChildren(el('p', 'This share link is missing or invalid.'));
+  root.replaceChildren(el('h1', 'Shared story unavailable'), el('p', 'This share link is missing or invalid.'));
 }

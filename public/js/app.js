@@ -1,183 +1,100 @@
-// All AI/user text is rendered with textContent, never innerHTML.
+// Entry point: wires the UI to state and the AI API. All rendering lives in js/render/*.
+import { $, h, say, showError, focusHeading } from './dom.js';
+import { state, save } from './state.js';
+import { callAI, setSession } from './api.js';
+import { addSource, addFiles, loadSample, renderSources, MAX_FILE_BYTES } from './sources.js';
+import { renderInsights } from './render/insights.js';
+import { renderTimeline } from './render/timeline.js';
+import { renderPlan } from './render/plan.js';
+import { renderStory, shareUrl, downloadMarkdown } from './render/story.js';
+import { evidenceChips } from './render/chips.js';
+
 const { supabaseUrl, supabaseAnonKey } = window.APP_CONFIG;
 const supabase = window.supabase.createClient(supabaseUrl, supabaseAnonKey);
-const STORE_KEY = 'yir-state-v1';
-const SAMPLES = [
-  { name: 'journal-2026.md', url: '/sample/journal-2026.md', private: false },
-  { name: 'expenses-2026.csv', url: '/sample/expenses-2026.csv', private: false },
-  { name: 'private-notes-2026.md', url: '/sample/private-notes-2026.md', private: true },
-];
+const MAX_CONTEXT = 10;
 
-const $ = (id) => document.getElementById(id);
-const state = Object.assign(
-  { sources: [], insights: [], energy: [], plan: null, evidence: {}, story: null },
-  JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}'),
-);
-let session = null;
-
-function h(tag, props = {}, ...kids) {
-  const node = document.createElement(tag);
-  const { text, ...attrs } = props;
-  if (text != null) node.textContent = text;
-  Object.entries(attrs).forEach(([k, v]) => (k.startsWith('on') ? node.addEventListener(k.slice(2), v) : node.setAttribute(k, v)));
-  node.append(...kids);
-  return node;
-}
-const say = (msg) => ($('status').textContent = msg);
-const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
-const reviewType = () => document.querySelector('input[name=reviewType]:checked').value;
-
-async function api(task, body) {
-  const res = await fetch('/api/ai', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-    body: JSON.stringify({ task, reviewType: reviewType(), sources: state.sources, ...body }),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error ?? 'Request failed');
-  Object.assign(state.evidence, data.evidence);
-  return data;
-}
-
-/** Run an async job with busy/status feedback. */
+/**
+ * Run an async job with live status, aria-busy and error handling.
+ * @param {string} label progress label
+ * @param {() => Promise<HTMLElement|void>} job may return an element to focus when done
+ */
 async function busy(label, job) {
+  const main = $('main');
   say(`${label}...`);
-  $('insights-section').setAttribute('aria-busy', 'true');
+  showError('');
+  main.setAttribute('aria-busy', 'true');
   try {
-    await job();
+    const focusTarget = await job();
     say(`${label}: done.`);
+    focusHeading(focusTarget);
   } catch (err) {
-    say(`Error: ${err.message}`);
+    showError(`${label} failed: ${err.message}`);
+    say('');
   } finally {
-    $('insights-section').setAttribute('aria-busy', 'false');
+    main.setAttribute('aria-busy', 'false');
     save();
   }
 }
 
-// ---- Sources ----
-function addSource(name, text, isPrivate = false) {
-  if (state.sources.length >= 5) return say('Maximum of 5 sources.');
-  const used = new Set(state.sources.map((s) => s.id));
-  const id = Array.from({ length: 5 }, (_, i) => `S${i + 1}`).find((x) => !used.has(x));
-  state.sources.push({ id, name, text: text.slice(0, 200_000), private: isPrivate });
+function regenButton() {
+  return h('button', { type: 'button', class: 'secondary', onclick: regeneratePlan, text: 'Regenerate plan' });
+}
+
+function renderAll() {
   renderSources();
-  save();
-}
-
-function renderSources() {
-  $('sources').replaceChildren(
-    ...state.sources.map((s) =>
-      h('li', {},
-        h('span', { text: `${s.id}: ${s.name} (${s.text.length} chars) ` }),
-        h('label', {}, h('input', { type: 'checkbox', ...(s.private ? { checked: '' } : {}), onchange: (e) => { s.private = e.target.checked; save(); } }), ' Private'),
-        h('button', { class: 'secondary', 'aria-label': `Remove ${s.name}`, onclick: () => { state.sources = state.sources.filter((x) => x !== s); renderSources(); save(); } }, 'Remove'),
-      ),
-    ),
-  );
-}
-
-async function loadSample() {
-  state.sources = [];
-  for (const s of SAMPLES) addSource(s.name, await (await fetch(s.url)).text(), s.private);
-  say('Sample year loaded. The therapy notes are pre-marked Private.');
-}
-
-// ---- Rendering AI output ----
-function evidenceChips(ids, target) {
-  return h('div', { class: 'chips' }, ...ids.map((id) =>
-    h('button', { class: 'chip', 'aria-expanded': 'false', onclick: (e) => {
-      const open = e.currentTarget.getAttribute('aria-expanded') === 'true';
-      e.currentTarget.setAttribute('aria-expanded', String(!open));
-      const ev = state.evidence[id];
-      target.replaceChildren(...(open ? [] : [h('p', { class: 'evidence-line', text: `${id} (${ev?.date ?? 'undated'}): ${ev?.text ?? 'source line unavailable'}` })]));
-    } }, id)));
-}
-
-function insightCard(insight) {
-  const detail = h('div', { 'aria-live': 'polite' });
-  const challengeBox = h('div', { hidden: '' },
-    h('label', { for: `pb-${insight.id}` }, 'Your pushback'),
-    h('textarea', { id: `pb-${insight.id}`, rows: '3' }),
-    h('button', { onclick: () => challenge(insight, challengeBox.querySelector('textarea').value) }, 'Submit challenge'));
-  const thin = insight.evidenceIds.length < 2 || insight.evidenceNote.startsWith('Thin');
-  return h('article', { class: 'insight' },
-    h('p', {}, h('span', { class: 'badge', text: insight.type.replace('_', ' ') }), h('span', { class: `badge ${insight.confidence}`, text: `Confidence: ${insight.confidence}` })),
-    h('h3', { text: insight.title }),
-    h('p', { text: insight.explanation }),
-    thin || insight.evidenceNote ? h('p', { class: thin ? 'thin' : 'hint', text: insight.evidenceNote }) : '',
-    evidenceChips(insight.evidenceIds, detail), detail,
-    h('div', { class: 'row' },
-      h('label', {}, h('input', { type: 'checkbox', ...(insight.private ? { checked: '' } : {}), onchange: (e) => { insight.private = e.target.checked; save(); } }), ' Private (exclude from story)'),
-      h('button', { class: 'secondary', onclick: () => { challengeBox.hidden = !challengeBox.hidden; } }, 'Challenge')),
-    challengeBox);
-}
-
-function render() {
-  renderSources();
-  $('insights').replaceChildren(...state.insights.map(insightCard));
-  $('energy').replaceChildren(...state.energy.map((m) => {
-    const detail = h('div');
-    return h('li', {}, h('strong', { class: m.level, text: `${m.month}: ${m.level}` }), h('span', { text: ` - ${m.reason}` }), evidenceChips(m.evidenceIds, detail), detail);
-  }));
-  renderPlan();
-  if (state.story) renderStory();
-}
-
-function renderPlan() {
-  const plan = state.plan;
-  if (!plan) return $('plan').replaceChildren(h('p', { class: 'hint', text: 'Run an analysis to see a plan.' }));
-  $('plan').replaceChildren(
-    ...plan.goals.map((g) => h('div', { class: 'insight' },
-      h('h3', { text: g.title }), h('p', { text: g.why }),
-      h('p', { class: 'hint', text: `Linked insights: ${g.linkedInsightIds.join(', ') || 'none'}` }),
-      h('ul', {}, ...g.quarterlyMilestones.map((q) => h('li', { text: q }))),
-      h('p', { text: `Why this is realistic: ${g.realisticBecause}` }))),
-    h('h3', { text: 'Stop doing' }), h('ul', {}, ...plan.stopDoing.map((s) => h('li', { text: s }))));
+  renderTimeline();
+  renderInsights(challenge);
+  renderPlan(regenButton());
+  renderStory();
+  renderContext();
 }
 
 // ---- Tasks ----
 const analyze = () => busy('Analyzing', async () => {
-  const data = await api('analyze', {});
-  Object.assign(state, { insights: data.insights, energy: data.monthlyEnergy, plan: data.plan });
-  render();
+  const data = await callAI('analyze');
+  Object.assign(state, { insights: data.insights, energy: data.monthlyEnergy, coverage: data.coverage ?? [], plan: data.plan, planStale: false });
+  renderAll();
+  return $('h-insights');
 });
 
-async function challenge(insight, pushback) {
-  await busy('Challenging insight', async () => {
-    const data = await api('challenge', { insight, pushback });
-    const i = state.insights.findIndex((x) => x.id === insight.id);
-    if (data.verdict === 'withdrawn') state.insights.splice(i, 1);
-    else state.insights[i] = { ...data.revisedInsight, private: insight.private };
-    render();
-    $('challenge-result').textContent = `Verdict: ${data.verdict}. ${data.reasoning}`;
-  });
-}
+const regeneratePlan = () => busy('Regenerating plan', async () => {
+  const data = await callAI('plan', { insights: state.insights });
+  Object.assign(state, { plan: data.plan, planStale: false });
+  $('challenge-result').replaceChildren();
+  renderPlan(regenButton());
+  return $('h-plan');
+});
+
+const challenge = (insight, pushback) => busy('Challenging insight', async () => {
+  const data = await callAI('challenge', { insight, pushback });
+  const i = state.insights.findIndex((x) => x.id === insight.id);
+  const history = [...(insight.history ?? []), { verdict: data.verdict, reasoning: data.reasoning }].slice(-10);
+  if (data.verdict === 'withdrawn') state.insights.splice(i, 1);
+  else state.insights[i] = { ...data.revisedInsight, private: insight.private, history };
+  state.planStale = true;
+  renderInsights(challenge);
+  renderPlan(regenButton());
+  $('challenge-result').replaceChildren(
+    h('span', { text: `Verdict: ${data.verdict}. ${data.reasoning} ` }), regenButton());
+  return $('challenge-result').closest('section').querySelector('h2');
+});
 
 const ask = (question) => busy('Asking', async () => {
-  const data = await api('ask', { question, insights: state.insights });
-  const detail = h('div');
-  $('answer').replaceChildren(
+  const data = await callAI('ask', { question, insights: state.insights });
+  const title = h('h4', { text: 'Answer' });
+  $('answer').replaceChildren(title,
     h('p', { text: data.answer }),
     h('p', { class: data.evidenceSufficiency === 'thin' ? 'thin' : 'hint', text: `Evidence sufficiency: ${data.evidenceSufficiency}` }),
-    evidenceChips(data.evidenceIds, detail), detail);
+    evidenceChips(data.evidenceIds));
+  return title;
 });
-
-function renderStory() {
-  $('story-out').replaceChildren(h('h3', { text: state.story.title }),
-    ...state.story.sections.flatMap((s) => [h('h4', { text: s.heading }), h('p', { text: s.body })]));
-  $('copy-link').disabled = false;
-}
 
 const makeStory = () => busy('Generating story', async () => {
-  state.story = await api('story', { insights: state.insights });
+  const { excluded, ...story } = await callAI('story', { insights: state.insights });
+  Object.assign(state, { story, excluded: excluded ?? null });
   renderStory();
+  return $('story-title');
 });
-
-function shareUrl() {
-  const bytes = new TextEncoder().encode(JSON.stringify(state.story));
-  const b64 = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  return `${window.location.origin}/share.html#${b64}`;
-}
 
 async function copyLink() {
   const url = shareUrl();
@@ -185,25 +102,70 @@ async function copyLink() {
   try { await navigator.clipboard.writeText(url); say('Share link copied.'); } catch { say('Copy failed; select the link below manually.'); }
 }
 
+// ---- Context notes ----
+function renderContext() {
+  $('context-list').replaceChildren(...state.context.map((note, i) => h('li', {},
+    h('span', { text: note }),
+    h('button', { type: 'button', class: 'secondary', 'aria-label': `Remove note ${i + 1}`, onclick: () => {
+      state.context.splice(i, 1); state.planStale = state.planStale || Boolean(state.plan); save(); renderAll(); $('context-text').focus();
+    }, text: 'Remove' }))));
+}
+
+function addContext() {
+  const note = $('context-text').value.trim().slice(0, 500);
+  if (!note) return;
+  if (state.context.length >= MAX_CONTEXT) return showError(`You can add up to ${MAX_CONTEXT} notes. Remove one first.`);
+  state.context.push(note);
+  state.planStale = Boolean(state.plan);
+  $('context-text').value = '';
+  save(); showError(''); renderAll();
+  say('Context note added. It will be used in every request.');
+}
+
+// ---- Step navigation: mark the section in view ----
+function trackSteps() {
+  const links = [...document.querySelectorAll('.steps a')];
+  const mark = (id) => links.forEach((a) => (a.dataset.step === id ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current')));
+  links.forEach((a) => a.addEventListener('click', () => mark(a.dataset.step)));
+  if (!('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver((entries) => entries.forEach((e) => e.isIntersecting && mark(e.target.id)), { rootMargin: '-30% 0px -60% 0px' });
+  links.forEach((a) => io.observe($(a.dataset.step)));
+}
+
 // ---- Init ----
 async function init() {
   const { data } = await supabase.auth.getSession();
   if (!data.session) return window.location.replace('/');
-  session = data.session;
-  supabase.auth.onAuthStateChange((_e, s) => { if (s) session = s; });
-  $('user-email').textContent = session.user.email;
+  setSession(data.session);
+  supabase.auth.onAuthStateChange((_e, s) => { if (s) setSession(s); });
+  $('user-email').textContent = data.session.user.email;
   $('signout').addEventListener('click', async () => { await supabase.auth.signOut(); window.location.replace('/'); });
-  $('load-sample').addEventListener('click', () => busy('Loading sample', loadSample));
+
+  document.querySelectorAll('input[name=reviewType]').forEach((r) => {
+    r.checked = r.value === state.reviewType;
+    r.addEventListener('change', () => { state.reviewType = r.value; save(); });
+  });
+  $('load-sample').addEventListener('click', () => busy('Loading sample', async () => { await loadSample(); renderSources(); }));
   $('analyze').addEventListener('click', analyze);
   $('story').addEventListener('click', makeStory);
   $('copy-link').addEventListener('click', copyLink);
+  $('download-md').addEventListener('click', () => state.story && downloadMarkdown(state.story));
   $('ask').addEventListener('click', () => $('question').value.trim() && ask($('question').value.trim()));
+  $('question').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.value.trim()) ask(e.target.value.trim()); });
   $('suggest').addEventListener('click', () => { $('question').value = 'Which months drained me most, and why?'; ask($('question').value); });
-  $('add-paste').addEventListener('click', () => { if ($('paste-text').value.trim()) { addSource($('paste-name').value || 'pasted.md', $('paste-text').value); $('paste-text').value = ''; } });
+  $('add-context').addEventListener('click', addContext);
+  $('add-paste').addEventListener('click', () => {
+    const text = $('paste-text').value;
+    if (!text.trim()) return;
+    if (text.length > MAX_FILE_BYTES) return showError('Pasted text is larger than 1 MB. Please trim it.');
+    if (addSource($('paste-name').value || 'pasted.md', text)) $('paste-text').value = '';
+  });
   $('file-input').addEventListener('change', async (e) => {
-    for (const f of e.target.files) addSource(f.name, await f.text());
+    showError('');
+    await addFiles([...e.target.files]);
     e.target.value = '';
   });
-  render();
+  trackSteps();
+  renderAll();
 }
 init();

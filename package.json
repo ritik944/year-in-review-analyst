@@ -4,17 +4,30 @@
   "description": "GenAI assistant that turns a year of notes and data into evidence-backed reflection, a plan, and a private-safe story.",
   "type": "module",
   "main": "server.js",
-  "engines": { "node": ">=20" },
-  "scripts": { "start": "node server.js", "e2e": "playwright test" },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "e2e": "playwright test",
+    "typecheck": "tsc -p jsconfig.json"
+  },
   "license": "MIT",
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
     "@supabase/supabase-js": "^2.120.1",
+    "compression": "^1.8.2",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
     "zod": "^4.6.7"
   },
-  "devDependencies": { "@playwright/test": "^1.66.1" }
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/compression": "^1.8.1",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
 }
