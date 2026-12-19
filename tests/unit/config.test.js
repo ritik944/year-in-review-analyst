@@ -30,3 +30,10 @@ test('error messages never leak values', () => {
     for (const v of ['not-a-url-leaky-value', 'anon-secret-value', 'bad-port-leak']) assert.ok(!err.message.includes(v));
   }
 });
+
+test('refuses to boot with fake LLM fixtures in production', () => {
+  const env = { SUPABASE_URL: base.SUPABASE_URL, SUPABASE_ANON_KEY: base.SUPABASE_ANON_KEY, LLM_MODE: 'fake' };
+  assert.throws(() => loadConfig({ ...env, NODE_ENV: 'production' }), /LLM_MODE=fake is not allowed when NODE_ENV=production/);
+  assert.equal(loadConfig({ ...base, NODE_ENV: 'production' }).production, true);
+  assert.equal(loadConfig(env).production, false);
+});

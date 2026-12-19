@@ -32,7 +32,7 @@ export function monthlySeries(cov, stats) {
  * @param {(task: import('./schemas.js').Task, ctx: any) => Promise<any>} generate
  */
 async function runStory(req, ctx, generate) {
-  const safe = filterForStory(ctx.items, req.sources, req.insights, req.privateEvidenceIds);
+  const safe = filterForStory(ctx.items, ctx.sources, req.insights, req.privateEvidenceIds);
   const storyCtx = { ...ctx, items: safe.items, stats: monthlyStats(safe.items), insights: safe.insights };
   let story = await generate('story', storyCtx);
   if (findLeaks(story, safe.privateItems).length) story = await generate('story', storyCtx);
@@ -44,11 +44,15 @@ async function runStory(req, ctx, generate) {
  * Run one AI task end to end: ingest -> (privacy) -> LLM -> grounding.
  * @param {import('./schemas.js').AiRequest} req validated request
  * @param {(task: import('./schemas.js').Task, ctx: any) => Promise<any>} generate
+ * @param {{sources: {id:string, name:string, private?:boolean}[], items: import('./ingest.js').EvidenceItem[]}} [resolved]
+ *   source metadata (with current private flags) and parsed items resolved by the route (see `sessions.js`);
+ *   defaults to parsing `req.sources`
  */
-export async function runTask(req, generate) {
-  const items = req.sources.flatMap(ingestSource);
+export async function runTask(req, generate, resolved) {
+  const sources = resolved?.sources ?? req.sources ?? [];
+  const items = resolved?.items ?? sources.flatMap(ingestSource);
   if (!items.length) throw new AppError('VALIDATION', 'No readable entries found in the sources.');
-  const ctx = { ...req, items, stats: monthlyStats(items), coverage: coverage(items) };
+  const ctx = { ...req, sources, items, stats: monthlyStats(items), coverage: coverage(items) };
 
   if (req.task === 'story') return runStory(req, ctx, generate);
 

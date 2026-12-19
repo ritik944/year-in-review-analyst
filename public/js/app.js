@@ -1,6 +1,6 @@
 // Entry point: wires the UI to state, the wizard and the AI API. Rendering lives in js/render/*, js/chart.js.
 import { $, h, say, showError, focusHeading } from './dom.js';
-import { state, save } from './state.js';
+import { state, save, loadState, wipeState } from './state.js';
 import { callAI, setSession } from './api.js';
 import { addSource, addFiles, loadSample, renderSources, initDropzone, MAX_FILE_BYTES } from './sources.js';
 import { renderInsights } from './render/insights.js';
@@ -9,12 +9,10 @@ import { renderPlan } from './render/plan.js';
 import { renderChat, renderSuggestions } from './render/chat.js';
 import { renderStory, shareUrl, downloadMarkdown } from './render/story.js';
 import { renderStats } from './stats.js';
-import { renderYearGraph, initViewToggle, refreshYearGraph } from './yearGraph.js';
+import { renderYearGraph, initViewToggle, setYearGraphActive } from './yearGraph.js';
 import { initStages, goStage, refreshStages } from './stages.js';
 import { icon } from './icons.js';
-
-const { supabaseUrl, supabaseAnonKey } = window.APP_CONFIG;
-const supabase = window.supabase.createClient(supabaseUrl, supabaseAnonKey);
+import { supabase } from './supabaseClient.js';
 const MAX_CONTEXT = 10;
 
 /**
@@ -188,14 +186,19 @@ function addContext() {
 async function init() {
   const { data } = await supabase.auth.getSession();
   if (!data.session) return window.location.replace('/');
+  loadState(data.session.user.id);
   setSession(data.session);
   supabase.auth.onAuthStateChange((_e, s) => {
     if (s) setSession(s);
   });
   $('user-email').textContent = data.session.user.email;
   $('signout').addEventListener('click', async () => {
-    await supabase.auth.signOut();
-    window.location.replace('/');
+    try {
+      await supabase.auth.signOut();
+    } finally {
+      wipeState(); // even if the network call fails, nothing stays behind in this browser
+      window.location.replace('/');
+    }
   });
 
   document.querySelectorAll('input[name=reviewType]').forEach((r) => {
@@ -246,7 +249,7 @@ async function init() {
   renderAll();
   initStages((id) => {
     if (id === 'story') renderStory();
-    if (id === 'see') refreshYearGraph();
+    setYearGraphActive(id === 'see');
   });
 }
 initViewToggle();

@@ -24,10 +24,10 @@ export class LruCache {
     return hit.value;
   }
 
-  /** @param {string} key @param {T} value */
-  set(key, value) {
+  /** @param {string} key @param {T} value @param {number} [ttlMs] overrides the default TTL for this entry */
+  set(key, value, ttlMs = this.ttlMs) {
     this.store.delete(key);
-    this.store.set(key, { value, expires: Date.now() + this.ttlMs });
+    this.store.set(key, { value, expires: Date.now() + ttlMs });
     if (this.store.size > this.max) this.store.delete(/** @type {string} */ (this.store.keys().next().value));
   }
 }
@@ -37,3 +37,10 @@ export const cacheKey = (userId, task, payload) =>
   createHash('sha256')
     .update(`${userId}\n${task}\n${JSON.stringify(payload)}`)
     .digest('hex');
+
+/**
+ * sha256 hex over a list of strings. The parts are JSON-encoded, so different splits never collide
+ * (`['a\nb', 'c']` and `['a', 'b\nc']` hash differently).
+ * @param {...string} parts
+ */
+export const sha256 = (...parts) => createHash('sha256').update(JSON.stringify(parts)).digest('hex');

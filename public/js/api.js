@@ -13,29 +13,42 @@ export function errorMessage(data, fallback = 'Request failed') {
   return (typeof e === 'string' ? e : e?.message) || fallback;
 }
 
+/** POST one request body; resolves with the status and parsed JSON (or {}). */
+async function post(body) {
+  const res = await fetch('/api/ai', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+    body: JSON.stringify(body),
+  });
+  return { res, data: await res.json().catch(() => ({})) };
+}
+
+const expired = ({ res, data }) => res.status === 409 && data?.error?.code === 'SESSION_EXPIRED';
+
 /**
  * Call the AI endpoint. Always sends user context and item-level privacy.
- * Merges returned evidence lines into state.
+ * Follow-up tasks send the server's `sessionId` (plus the current private source ids) instead of every source;
+ * if the server no longer has that session, the call is retried once with the full sources.
+ * Merges returned evidence lines into state and remembers the returned session.
  * @param {string} task analyze | ask | challenge | plan | story
  * @param {Object} [body] extra task fields
  * @returns {Promise<Object>}
  */
 export async function callAI(task, body = {}) {
   if (!session) throw new Error('You are signed out. Please sign in again.');
-  const res = await fetch('/api/ai', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-    body: JSON.stringify({
-      task,
-      reviewType: state.reviewType,
-      sources: state.sources,
-      context: state.context,
-      privateEvidenceIds: state.privateEvidenceIds,
-      ...body,
-    }),
-  });
-  const data = await res.json().catch(() => ({}));
+  const common = { task, reviewType: state.reviewType, context: state.context, privateEvidenceIds: state.privateEvidenceIds, ...body };
+  const withSources = () => post({ ...common, sources: state.sources });
+  let reply;
+  if (task !== 'analyze' && state.sessionId) {
+    const privateSourceIds = state.sources.filter((s) => s.private).map((s) => s.id);
+    reply = await post({ ...common, sessionId: state.sessionId, privateSourceIds });
+    if (expired(reply)) reply = await withSources();
+  } else {
+    reply = await withSources();
+  }
+  const { res, data } = reply;
   if (!res.ok) throw new Error(errorMessage(data));
+  state.sessionId = data.sessionId ?? null;
   Object.assign(state.evidence, data.evidence);
   return data;
 }

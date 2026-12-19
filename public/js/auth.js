@@ -1,5 +1,4 @@
-const { supabaseUrl, supabaseAnonKey } = window.APP_CONFIG;
-const supabase = window.supabase.createClient(supabaseUrl, supabaseAnonKey);
+import { supabase } from './supabaseClient.js';
 
 const form = document.getElementById('auth-form');
 const status = document.getElementById('auth-status');

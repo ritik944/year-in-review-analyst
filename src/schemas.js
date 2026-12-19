@@ -108,15 +108,34 @@ const insights = z.array(InsightSchema).max(40).default([]);
 const context = z.array(z.string().max(500)).max(10).default([]);
 /** Item-level privacy: evidence ids excluded from the shareable story. */
 const privateEvidenceIds = z.array(z.string()).max(500).default([]);
-const base = { reviewType, sources, context };
+/** Follow-up tasks send either the full `sources` or the `sessionId` returned by an earlier call (never both). */
+const followUp = {
+  reviewType,
+  context,
+  sources: sources.optional(),
+  sessionId: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
+  /** Current private flags; overrides the flags stored in the session. */
+  privateSourceIds: z
+    .array(z.string().regex(/^S\d{1,2}$/))
+    .max(5)
+    .optional(),
+};
 
-export const RequestSchema = z.discriminatedUnion('task', [
-  z.object({ task: z.literal('analyze'), ...base }),
-  z.object({ task: z.literal('ask'), ...base, question: z.string().min(2).max(1000), insights }),
-  z.object({ task: z.literal('challenge'), ...base, insight: InsightSchema, pushback: z.string().min(2).max(2000) }),
-  z.object({ task: z.literal('plan'), ...base, insights }),
-  z.object({ task: z.literal('story'), ...base, insights, privateEvidenceIds }),
-]);
+export const RequestSchema = z
+  .discriminatedUnion('task', [
+    z.object({ task: z.literal('analyze'), reviewType, context, sources }),
+    z.object({ task: z.literal('ask'), ...followUp, question: z.string().min(2).max(1000), insights }),
+    z.object({ task: z.literal('challenge'), ...followUp, insight: InsightSchema, pushback: z.string().min(2).max(2000) }),
+    z.object({ task: z.literal('plan'), ...followUp, insights }),
+    z.object({ task: z.literal('story'), ...followUp, insights, privateEvidenceIds }),
+  ])
+  .refine((r) => Boolean('sources' in r && r.sources) !== Boolean('sessionId' in r && r.sessionId), {
+    message: 'Send exactly one of sources or sessionId.',
+    path: ['sources'],
+  });
 
 /** @typedef {z.infer<typeof RequestSchema>} AiRequest */
 /** @typedef {'analyze'|'ask'|'challenge'|'plan'|'story'} Task */

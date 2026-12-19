@@ -3,6 +3,7 @@
  * Pure, deterministic ingestion: raw source text -> evidence items + monthly stats.
  * @typedef {{id:string, sourceId:string, date:string|null, month:string|null, text:string, amount?:number, category?:string, hours?:number}} EvidenceItem
  */
+import { LruCache, sha256 } from './cache.js';
 
 const MAX_TEXT = 300;
 const DATE_RE = /(\d{4})-(\d{2})-(\d{2})/;
@@ -128,11 +129,26 @@ function ingestIcs(sourceId, lines) {
   return items;
 }
 
+/** @type {LruCache<EvidenceItem[]>} */
+const parsed = new LruCache({ max: 50, ttlMs: 30 * 60_000 });
+
 /**
+ * Parse one source into evidence items. Results are memoized by content hash, so repeated calls
+ * (every ask/challenge/plan/story request) do not re-parse; treat the returned array as read-only.
  * @param {{id:string, name:string, text:string}} source
  * @returns {EvidenceItem[]}
  */
 export function ingestSource(source) {
+  const key = sha256(source.id, source.name, source.text);
+  const hit = parsed.get(key);
+  if (hit) return hit;
+  const items = parseSource(source);
+  parsed.set(key, items);
+  return items;
+}
+
+/** @param {{id:string, name:string, text:string}} source @returns {EvidenceItem[]} */
+function parseSource(source) {
   const lines = source.text.split(/\r?\n/);
   if (/\.ics$/i.test(source.name) || /BEGIN:VCALENDAR/i.test(source.text)) return ingestIcs(source.id, lines);
   const isCsv = /\.csv$/i.test(source.name) && lines.length > 1;

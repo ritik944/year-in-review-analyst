@@ -76,3 +76,12 @@ test('coverage lists all 12 months of the dominant year and flags thin months', 
   assert.equal(cov[2].thin, true);
   assert.equal(cov[0].items, 0);
 });
+
+test('ingestSource is memoized by content: same id, name and text reuse the parsed items', () => {
+  const src = { id: 'S7', name: 'memo.md', text: '## 2026-02-02\nCached entry.' };
+  const first = ingestSource(src);
+  assert.equal(ingestSource({ ...src }), first);
+  assert.notEqual(ingestSource({ ...src, text: `${src.text}\nMore.` }), first);
+  assert.notEqual(ingestSource({ ...src, id: 'S8' }), first);
+  assert.equal(ingestSource({ ...src, id: 'S8' })[0].id, 'S8-L1');
+});

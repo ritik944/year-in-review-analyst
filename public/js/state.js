@@ -1,8 +1,12 @@
-/** App state persisted in localStorage. */
-const STORE_KEY = 'yir-state-v3';
+/** App state, kept per browser tab in sessionStorage (see persist.js for what is left out). */
+import { snapshot, restore } from './persist.js';
+
+const STORE_KEY = 'yir-state-v4';
 
 /**
  * @typedef {Object} AppState
+ * @property {string|null} owner  id of the signed-in user the state belongs to
+ * @property {string|null} sessionId  server analysis session to reuse instead of re-sending sources
  * @property {Array} sources  Uploaded/pasted sources {id,name,text,private}
  * @property {Array} insights
  * @property {Array} energy   monthlyEnergy from analyze
@@ -23,45 +27,65 @@ const STORE_KEY = 'yir-state-v3';
  * @property {boolean} planStale
  * @property {string} reviewType
  */
-/** @type {AppState} */
-export const state = Object.assign(
-  {
-    sources: [],
-    insights: [],
-    energy: [],
-    coverage: [],
-    events: [],
-    links: [],
-    stats: [],
-    chat: [],
-    stage: 'bring',
-    visited: [],
-    insightFilter: 'all',
-    plan: null,
-    evidence: {},
-    story: null,
-    excluded: null,
-    context: [],
-    privateEvidenceIds: [],
-    planStale: false,
-    reviewType: 'personal',
-  },
-  safeParse(localStorage.getItem(STORE_KEY)),
-);
+/** @returns {AppState} */
+const defaults = () => ({
+  owner: null,
+  sessionId: null,
+  sources: [],
+  insights: [],
+  energy: [],
+  coverage: [],
+  events: [],
+  links: [],
+  stats: [],
+  chat: [],
+  stage: 'bring',
+  visited: [],
+  insightFilter: 'all',
+  plan: null,
+  evidence: {},
+  story: null,
+  excluded: null,
+  context: [],
+  privateEvidenceIds: [],
+  planStale: false,
+  reviewType: 'personal',
+});
 
-function safeParse(raw) {
+/** @type {AppState} */
+export const state = defaults();
+
+/**
+ * Load the signed-in user's state for this tab; state saved under another account is discarded.
+ * Also removes data that earlier versions kept in localStorage (the app no longer stores anything there).
+ * @param {string} userId
+ */
+export function loadState(userId) {
   try {
-    return JSON.parse(raw ?? '{}') ?? {};
+    localStorage.clear();
+    Object.assign(state, restore(sessionStorage.getItem(STORE_KEY), userId), { owner: userId });
   } catch {
-    return {};
+    state.owner = userId; // storage disabled: the app still works in memory
   }
 }
 
 /** Persist state (quota errors are ignored: the app still works in memory). */
 export function save() {
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    sessionStorage.setItem(STORE_KEY, JSON.stringify(snapshot(state)));
   } catch {
     /* storage full or disabled */
   }
+}
+
+/** Sign-out: wipe everything the app stored in this browser and reset the in-memory state. */
+export function wipeState() {
+  try {
+    sessionStorage.clear();
+    localStorage.clear();
+  } catch {
+    /* storage disabled */
+  }
+  for (const key of Object.keys(state)) delete state[key];
+  Object.assign(state, defaults());
 }

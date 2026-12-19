@@ -31,6 +31,7 @@ export function addSource(name, text, isPrivate = false) {
   const used = new Set(state.sources.map((s) => s.id));
   const id = Array.from({ length: MAX_SOURCES }, (_, i) => `S${i + 1}`).find((x) => !used.has(x));
   state.sources.push({ id, name, text: text.slice(0, 200_000), private: isPrivate });
+  state.sessionId = null; // the server session describes the previous set of sources
   renderSources();
   save();
   return true;
@@ -96,13 +97,15 @@ export function renderSources() {
       });
       lock.replaceChildren(icon(s.private ? 'lock' : 'unlock', { size: 16 }));
       const n = countItems(s.name, s.text);
+      // Private text is never stored, so after a reload a private source has a name but no text.
+      const count = s.private && !s.text ? 'Text not kept; add it again' : `${n} item${n === 1 ? '' : 's'}`;
       const chip = h(
         'li',
         { class: `source-chip${s.private ? ' is-private' : ''}` },
         icon(iconForSource(s.name), { size: 16 }),
         h('span', { class: 'source-name', text: s.name }),
         h('span', { class: 'type-chip', text: detectKind(s.name, s.text) }),
-        h('span', { class: 'source-count', text: `${n} item${n === 1 ? '' : 's'}` }),
+        h('span', { class: 'source-count', text: count }),
         lock,
         h(
           'button',
@@ -112,6 +115,7 @@ export function renderSources() {
             'aria-label': `Remove ${s.name}`,
             onclick: () => {
               state.sources = state.sources.filter((x) => x !== s);
+              state.sessionId = null;
               renderSources();
               save();
               $('load-sample').focus();

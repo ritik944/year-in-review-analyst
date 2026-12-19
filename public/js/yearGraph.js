@@ -7,6 +7,7 @@ import { icon } from './icons.js';
 import { evidenceChips } from './render/chips.js';
 import { KIND_LABEL, levelOf, monthName, timelineRows } from './render/timeline.js';
 import { linkCurve, lineageOf, chains, linkKey } from './lineageGraph.js';
+import { rafThrottle, debounce } from './timing.js';
 
 const RELATION = { led_to: 'Led to', contributed_to: 'Contributed to', enabled: 'Enabled', recovered_from: 'Recovered from' };
 const KIND_ICON = { turning_point: 'diamond', high: 'up', low: 'down', milestone: 'dot' };
@@ -16,12 +17,21 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 const isWide = () => window.matchMedia('(min-width: 1100px)').matches;
 const isSpine = () => window.matchMedia('(min-width: 900px)').matches;
 
+let active = false; // whether stage 2 is on screen
+let connect = () => {};
+let disconnect = () => {};
 let cleanup = () => {};
 let refresh = () => {};
 
-/** Call when stage 2 becomes visible: measure link geometry and spine progress. */
-export function refreshYearGraph() {
-  refresh();
+/**
+ * Call on every stage change. The scroll listener and the Intersection/Resize observers run only while
+ * stage 2 is visible; entering it also re-measures link geometry and spine progress.
+ * @param {boolean} on whether the "Your year" stage is shown
+ */
+export function setYearGraphActive(on) {
+  active = on;
+  if (on) connect();
+  else disconnect();
 }
 
 /** Wire the Graph | Table segmented toggle. */
@@ -265,38 +275,43 @@ export function renderYearGraph() {
     cards.get(ids[0]).scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
   }
 
-  // ---- links overlay ----
-  let layoutQueued = false;
-  function schedule() {
-    if (layoutQueued) return;
-    layoutQueued = true;
-    requestAnimationFrame(() => {
-      layoutQueued = false;
-      layoutLinks();
-      updateSpine();
-    });
+  // ---- links overlay + spine: at most one pass per frame; every layout read happens before any DOM write ----
+  const f = (x) => Math.round(x * 10) / 10;
+  const spineProgress = (r) => Math.min(1, Math.max(0, (window.innerHeight * 0.65 - r.top) / (r.height || 1)));
+  const drawSpine = (p) => {
+    spineFill.style.transform = `scaleY(${anim ? p.toFixed(4) : 1})`;
+  };
+  /** Read the root and every linked card rectangle in one go. */
+  function measure() {
+    const base = root.getBoundingClientRect();
+    const rects = new Map();
+    if (base.width) {
+      for (const id of new Set(links.flatMap((l) => [l.from, l.to]))) {
+        const r = cards.get(id).getBoundingClientRect();
+        rects.set(id, { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height });
+      }
+    }
+    return { base, rects };
   }
-  function layoutLinks() {
+  /** Rebuild the SVG overlay from measured rectangles (no layout reads until all paths are attached). */
+  function drawLinks({ base, rects }) {
+    if (!base.width) return; // hidden: keep the last drawing
     svg.replaceChildren();
     linkEls.clear();
     maskPaths.clear();
-    const base = root.getBoundingClientRect();
-    if (!base.width || !links.length) return;
+    if (!links.length) return;
     svg.setAttribute('viewBox', `0 0 ${f(base.width)} ${f(base.height)}`);
     const defs = svgEl('defs');
-    svg.append(defs);
-    const rect = (id) => {
-      const r = cards.get(id).getBoundingClientRect();
-      return { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height };
-    };
-    links.forEach((l, i) => {
-      const a = rect(l.from);
-      const b = rect(l.to);
-      const outward = isSpine() && a.x + a.w / 2 < base.width / 2 ? -1 : 1;
+    const spine = isSpine();
+    const lit = sel ? lineageOf(sel, links).edges : new Set();
+    const groups = links.map((l, i) => {
+      const a = rects.get(l.from);
+      const b = rects.get(l.to);
+      const outward = spine && a.x + a.w / 2 < base.width / 2 ? -1 : 1;
       const geo = linkCurve(a, b, outward);
       const thin = l.strength === 'thin';
       const k = linkKey(l);
-      const g = svgEl('g', { class: `lk-group${thin ? ' lk-thin' : ''}${sel && lineageOf(sel, links).edges.has(k) ? ' in-lin' : ''}` });
+      const g = svgEl('g', { class: `lk-group${thin ? ' lk-thin' : ''}${lit.has(k) ? ' in-lin' : ''}` });
       const path = svgEl('path', { d: geo.d, class: `lk lk-${l.relation}${thin ? ' lk-thin' : ''}` });
       const t = geo.tangent;
       const e = geo.end;
@@ -310,18 +325,21 @@ export function renderYearGraph() {
       g.append(path, head);
       if (anim) {
         const id = `lkm-${i}`;
-        const mask = svgEl('mask', { id, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: f(base.width), height: f(base.height) });
         const mp = svgEl('path', { d: geo.d, class: `lk-mask anim-draw${drawn.has(k) ? ' drawn' : ''}` });
-        defs.append(mask);
-        mask.append(mp);
-        const len = mp.getTotalLength() + 2;
-        mp.setAttribute('stroke-dasharray', String(f(len)));
-        mp.setAttribute('stroke-dashoffset', String(f(len)));
+        defs.append(svgEl('mask', { id, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: f(base.width), height: f(base.height) }, mp));
         g.setAttribute('mask', `url(#${id})`);
         maskPaths.set(k, mp);
       }
       linkEls.set(k, g);
-      svg.append(g);
+      return g;
+    });
+    svg.append(defs, ...groups);
+    // Batch: read every mask length, then write every dash pattern.
+    const masks = [...maskPaths.values()];
+    const lengths = masks.map((mp) => String(f(mp.getTotalLength() + 2)));
+    masks.forEach((mp, i) => {
+      mp.setAttribute('stroke-dasharray', lengths[i]);
+      mp.setAttribute('stroke-dashoffset', lengths[i]);
     });
   }
   function updateDrawn() {
@@ -332,59 +350,66 @@ export function renderYearGraph() {
       maskPaths.get(k)?.classList.add('drawn');
     }
   }
-  const f = (x) => Math.round(x * 10) / 10;
+  const schedule = rafThrottle(() => {
+    const geo = measure();
+    drawLinks(geo);
+    drawSpine(spineProgress(geo.base));
+  });
+  const onScroll = rafThrottle(() => drawSpine(spineProgress(root.getBoundingClientRect())));
+  const onResize = debounce(schedule, 120);
 
-  // ---- scroll-linked spine + reveal ----
-  let spineQueued = false;
-  function updateSpine() {
-    spineQueued = false;
-    if (!anim) return void (spineFill.style.transform = 'scaleY(1)');
-    const r = root.getBoundingClientRect();
-    const p = Math.min(1, Math.max(0, (window.innerHeight * 0.65 - r.top) / (r.height || 1)));
-    spineFill.style.transform = `scaleY(${p.toFixed(4)})`;
-  }
-  const onScroll = () => {
-    if (spineQueued) return;
-    spineQueued = true;
-    requestAnimationFrame(updateSpine);
-  };
-  let io = null;
-  if (anim) {
-    window.addEventListener('scroll', onScroll, { passive: true });
-    io = new IntersectionObserver(
-      (entries) => {
-        for (const en of entries) {
-          if (!en.isIntersecting) continue;
-          en.target.classList.add('in');
-          io.unobserve(en.target);
-          if (en.target.dataset.id) visible.add(en.target.dataset.id);
-        }
-        updateDrawn();
-      },
-      { threshold: 0.15, rootMargin: '0px 0px -6% 0px' },
-    );
-    root.querySelectorAll('.rv-node, .rv-ev').forEach((el) => io.observe(el));
-  } else {
+  // ---- reveal on scroll; observers run only while the stage is visible ----
+  const io = anim
+    ? new IntersectionObserver(
+        (entries) => {
+          for (const en of entries) {
+            if (!en.isIntersecting) continue;
+            en.target.classList.add('in');
+            io.unobserve(en.target);
+            if (en.target.dataset.id) visible.add(en.target.dataset.id);
+          }
+          updateDrawn();
+        },
+        { threshold: 0.15, rootMargin: '0px 0px -6% 0px' },
+      )
+    : null;
+  if (!anim) {
     root.querySelectorAll('.rv-node, .rv-ev').forEach((el) => el.classList.add('in'));
     for (const id of cards.keys()) visible.add(id);
     for (const l of links) drawn.add(linkKey(l));
   }
-  const ro = new ResizeObserver(schedule);
-  ro.observe(root);
+  const ro = new ResizeObserver(onResize);
   const mqs = ['(min-width: 900px)', '(min-width: 1100px)'].map((q) => window.matchMedia(q));
   const onMq = () => {
     placeDetail();
     schedule();
   };
-  mqs.forEach((m) => m.addEventListener('change', onMq));
-  refresh = schedule;
-  cleanup = () => {
+  let connected = false;
+  connect = () => {
+    if (connected) return;
+    connected = true;
+    if (io) {
+      window.addEventListener('scroll', onScroll, { passive: true });
+      root.querySelectorAll('.rv-node:not(.in), .rv-ev:not(.in)').forEach((el) => io.observe(el));
+    }
+    ro.observe(root);
+    mqs.forEach((m) => m.addEventListener('change', onMq));
+    schedule();
+  };
+  disconnect = () => {
+    if (!connected) return;
+    connected = false;
     window.removeEventListener('scroll', onScroll);
     io?.disconnect();
     ro.disconnect();
+    onResize.cancel();
     mqs.forEach((m) => m.removeEventListener('change', onMq));
+  };
+  refresh = schedule;
+  cleanup = () => {
+    disconnect();
     slot.append(detail);
-    refresh = () => {};
+    connect = disconnect = refresh = () => {};
   };
 
   // ---- text alternative ----
@@ -414,5 +439,5 @@ export function renderYearGraph() {
     lone.length && all.length ? h('p', { class: 'hint small', text: `Not linked to others: ${lone.map((e) => e.title).join(', ')}.` }) : '',
   );
   clear();
-  schedule();
+  if (active) connect();
 }

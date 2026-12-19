@@ -50,3 +50,13 @@ test('analyze output accepts events and rejects an unknown kind', async () => {
   const bad = { date: '2026-06-03', title: 't', kind: 'party', evidenceIds: [] };
   assert.equal(AnalyzeOutput.safeParse({ ...base, events: [bad] }).success, false);
 });
+
+test('follow-ups take exactly one of sources or a sessionId; analyze always needs sources', () => {
+  const sessionId = 'a'.repeat(64);
+  assert.equal(RequestSchema.safeParse({ task: 'plan', sessionId }).success, true);
+  assert.equal(RequestSchema.safeParse({ task: 'story', sessionId, privateSourceIds: ['S2'] }).success, true);
+  assert.equal(RequestSchema.safeParse({ task: 'plan', sessionId, sources: [src()] }).success, false);
+  assert.equal(RequestSchema.safeParse({ task: 'plan' }).success, false);
+  assert.equal(RequestSchema.safeParse({ task: 'plan', sessionId: 'not-a-session' }).success, false);
+  assert.equal(RequestSchema.safeParse({ task: 'analyze', sessionId }).success, false);
+});

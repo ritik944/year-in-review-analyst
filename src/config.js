@@ -12,7 +12,7 @@ const EnvSchema = z.object({
 /**
  * @typedef {{
  *   supabaseUrl: string, supabaseAnonKey: string, anthropicApiKey?: string,
- *   model: string, fakeLlm: boolean, port: number
+ *   model: string, fakeLlm: boolean, port: number, production: boolean
  * }} Config
  */
 
@@ -23,6 +23,9 @@ const EnvSchema = z.object({
  */
 export function loadConfig(env = process.env) {
   const fakeLlm = env.LLM_MODE === 'fake';
+  const production = env.NODE_ENV === 'production';
+  if (fakeLlm && production)
+    throw new Error('LLM_MODE=fake is not allowed when NODE_ENV=production. Remove LLM_MODE or run outside production.');
   const parsed = EnvSchema.safeParse({ ...env, ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY || env.anthropic_api || undefined });
   const invalid = parsed.success ? [] : parsed.error.issues.map((i) => i.path.join('.'));
   if (parsed.success && !fakeLlm && !parsed.data.ANTHROPIC_API_KEY) invalid.push('ANTHROPIC_API_KEY (or set LLM_MODE=fake)');
@@ -38,6 +41,7 @@ export function loadConfig(env = process.env) {
     anthropicApiKey: e.ANTHROPIC_API_KEY,
     model: e.CLAUDE_MODEL,
     fakeLlm,
+    production,
     port: e.PORT,
   };
 }
