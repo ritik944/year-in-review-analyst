@@ -47,11 +47,13 @@ test('security headers are present and x-powered-by is hidden', async () => {
   assert.equal(res.headers.get('x-powered-by'), null);
 });
 
-test('html revalidates (no-cache); other static assets are cacheable', async () => {
-  const html = await fetch(`${base}/index.html`);
-  assert.equal(html.headers.get('cache-control'), 'no-cache');
-  const css = await fetch(`${base}/styles.css`);
-  assert.match(css.headers.get('cache-control'), /max-age=86400/);
+test('html, js and css revalidate (no-cache); sample data is cacheable', async () => {
+  for (const file of ['index.html', 'styles.css', 'js/app.js']) {
+    const res = await fetch(`${base}/${file}`);
+    assert.equal(res.headers.get('cache-control'), 'no-cache', file);
+  }
+  const sample = await fetch(`${base}/sample/journal-2026.md`);
+  assert.match(sample.headers.get('cache-control'), /max-age=86400/);
 });
 
 test('config.js exposes only public Supabase values', async () => {

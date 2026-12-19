@@ -50,14 +50,23 @@ export async function addFiles(files) {
 
 /** Load the sample year (plus the team retro for Team reviews). */
 export async function loadSample() {
-  state.sources = [];
   const list = state.reviewType === 'team' ? [...SAMPLES, TEAM_SAMPLE] : SAMPLES;
-  for (const s of list) {
-    const res = await fetch(s.url);
-    if (!res.ok) throw new Error(`Could not load sample ${s.name}.`);
-    addSource(s.name, await res.text(), s.private);
+  // Keep Analyze disabled until every sample has arrived, so a fast click never analyzes a partial year.
+  $('analyze').disabled = true;
+  try {
+    const texts = await Promise.all(
+      list.map(async (s) => {
+        const res = await fetch(s.url);
+        if (!res.ok) throw new Error(`Could not load sample ${s.name}.`);
+        return res.text();
+      }),
+    );
+    state.sources = [];
+    list.forEach((s, i) => addSource(s.name, texts[i], s.private));
+    say(`Sample year loaded (${list.length} sources). The private notes are pre-marked Private.`);
+  } finally {
+    renderSources();
   }
-  say(`Sample year loaded (${list.length} sources). The private notes are pre-marked Private.`);
 }
 
 /** Re-render the added sources as compact chips (name, item count, lock toggle, remove). */

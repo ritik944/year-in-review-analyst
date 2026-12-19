@@ -12,9 +12,12 @@ import { createGenerator } from './llm/gateway.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DAY = 24 * 60 * 60 * 1000;
 
-/** HTML must revalidate; fingerprint-less css/js/samples cache for a day. */
+/**
+ * HTML, JS and CSS are not fingerprinted, so they must revalidate (ETag makes repeat loads cheap 304s)
+ * or a returning browser mixes new HTML with stale modules. Samples and images cache for a day.
+ */
 function setStaticHeaders(res, filePath) {
-  res.setHeader('Cache-Control', filePath.endsWith('.html') ? 'no-cache' : 'public, max-age=86400');
+  res.setHeader('Cache-Control', /\.(html|js|css)$/.test(filePath) ? 'no-cache' : 'public, max-age=86400');
 }
 
 /**
