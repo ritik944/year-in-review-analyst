@@ -24,5 +24,6 @@ try {
   }
   document.title = String(story.title);
 } catch {
+  document.querySelector('.privacy-note').remove(); // there is no story it could be true of
   root.replaceChildren(el('h1', 'Shared story unavailable'), el('p', 'This share link is missing or invalid.'));
 }

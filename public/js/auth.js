@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient.js';
+import { initGoogleSignIn, showReturnMessage } from './googleSignIn.js';
 
 const form = document.getElementById('auth-form');
 const panel = document.getElementById('auth-panel');
@@ -95,7 +96,8 @@ async function submit() {
       return;
     }
     if (data.session) return window.location.assign('/app.html');
-    statusEl.textContent = 'Account created. If email confirmation is enabled, confirm your email and then sign in.';
+    // No session means this project asks for a confirmation, or the address already has an account (which Supabase does not say).
+    statusEl.textContent = 'Almost done. New here? Open the link in the email we sent you, then sign in. Already have an account? Just sign in.';
   } catch {
     alertEl.textContent = 'Something went wrong. Check your connection and try again.';
   }
@@ -126,4 +128,6 @@ toggle.addEventListener('click', () => {
 
 supabase.auth.getSession().then(({ data }) => {
   if (data.session) window.location.assign('/app.html');
+  else showReturnMessage();
 });
+initGoogleSignIn();

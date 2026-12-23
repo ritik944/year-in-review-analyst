@@ -1,0 +1,122 @@
+/* Notes under a source chip, the organizing review panel, and the notices about shortened entries and changed sources. */
+.source-chip {
+  flex-wrap: wrap;
+}
+.src-extra {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.src-extra p,
+.source-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+:is(.src-extra, .org-actions, #shortened-note) button {
+  margin: 0;
+}
+#organize-panel {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+#organize-panel[hidden],
+#shortened-note[hidden],
+#stale-note:empty {
+  display: none;
+}
+#stale-note p {
+  flex-basis: 100%;
+}
+#stale-note button {
+  margin: 0;
+}
+.org-rows {
+  margin: 0.75rem 0;
+}
+.org-row {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--border);
+}
+.org-row h4 {
+  margin: 0;
+}
+.org-text {
+  margin: 0.3rem 0 0;
+  color: var(--meta);
+  white-space: pre-wrap;
+}
+.org-when {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+}
+.org-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  margin: 0;
+}
+.org-when label {
+  margin: 0;
+}
+.org-when input[type='date'],
+.org-when select {
+  width: 100%;
+  max-width: 16rem;
+  min-height: 40px;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+}
+.org-out {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 28px;
+}
+.org-out label {
+  padding: 0.25rem 0;
+}
+.org-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.org-actions p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.org-actions + .org-actions {
+  margin-top: 0.75rem;
+}
+.org-error {
+  color: var(--destructive);
+}
+@media (min-width: 760px) {
+  .org-row {
+    grid-template-columns: minmax(0, 1fr) 16rem;
+    gap: 1.5rem;
+  }
+}
+@media (max-width: 520px) {
+  /* The name gets a row of its own, so a file name is not squeezed into a narrow column. */
+  .source-chip .source-name {
+    flex: 1 1 calc(100% - 2.5rem);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}

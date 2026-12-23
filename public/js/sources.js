@@ -1,10 +1,20 @@
 import { $, h, say, showError } from './dom.js';
-import { state, save } from './state.js';
+import { state, save, MAX_SOURCES } from './state.js';
+import { MAX_TEXT_CHARS, keepStart } from './textParts.js';
 import { icon } from './icons.js';
 import { countItems, iconForSource, detectKind } from './sourceMeta.js';
+import { isChat, hasMessages, chatToMarkdown } from './connectors/whatsapp.js';
+import { openPicker } from './connectors/fileExports.js';
+import { removeSource, clearUndo, freeSourceId } from './undoSource.js';
 
-export const MAX_SOURCES = 5;
 export const MAX_FILE_BYTES = 1_000_000;
+export { MAX_SOURCES, MAX_TEXT_CHARS };
+export const NO_IDS = 'The sources changed too many times in this tab. Sign out to start a new year.';
+let afterRender = (_list) => {};
+/** @param {(list: HTMLElement) => void} fn called after the source chips are drawn, one chip per source in order */
+export const onSourcesRendered = (fn) => {
+  afterRender = fn;
+};
 const ALLOWED_EXT = ['.md', '.txt', '.csv', '.ics'];
 const SAMPLES = [
   { name: 'journal-2026.md', url: '/sample/journal-2026.md', private: false },
@@ -22,30 +32,55 @@ export function validateFile(file) {
   return null;
 }
 
+/** How much of a source did not fit. */
+const cutNote = (what, cut) => `${what} is longer than 200,000 characters, so its last ${cut.toLocaleString('en')} were left out.`;
+
 /** Add a source; returns false (with an error shown) if the limit is reached. */
 export function addSource(name, text, isPrivate = false) {
   if (state.sources.length >= MAX_SOURCES) {
     showError(`Maximum of ${MAX_SOURCES} sources. Remove one first.`);
     return false;
   }
-  const used = new Set(state.sources.map((s) => s.id));
-  const id = Array.from({ length: MAX_SOURCES }, (_, i) => `S${i + 1}`).find((x) => !used.has(x));
-  state.sources.push({ id, name, text: text.slice(0, 200_000), private: isPrivate });
+  const id = freeSourceId(state);
+  if (!id) {
+    showError(NO_IDS);
+    return false;
+  }
+  const kept = keepStart(text);
+  const cut = text.length - kept.length; // characters left out: shown on the chip
+  state.sources.push({ id, name, text: kept, private: isPrivate, ...(cut && { cut }) });
+  if (cut) say(cutNote(name, cut));
   state.sessionId = null; // the server session describes the previous set of sources
   renderSources();
   save();
   return true;
 }
 
-/** Add uploaded files, reporting problems per file. */
-export async function addFiles(files) {
+/**
+ * Add text the user brought. A chat starts private; a complete export also becomes one section per day.
+ * @param {string} name
+ * @param {string} text
+ * @param {{modified?: string, chat?: boolean}} [about] the file's last change (YYYY-MM-DD); `chat` when the user said it is one
+ */
+export function addText(name, text, { modified, chat: saidChat = false } = {}) {
+  const chat = saidChat || hasMessages(text);
+  if (!addSource(name, isChat(text) ? (chatToMarkdown(text)?.text ?? text) : text, chat)) return false;
+  Object.assign(state.sources[state.sources.length - 1], { modified, chat });
+  renderSources();
+  save();
+  if (chat) say(`"${name}" is a chat with other people's messages, so it was marked private.`);
+  return true;
+}
+
+/** Add uploaded files, reporting problems per file. `chat`: they were chosen as chats. */
+export async function addFiles(files, chat = false) {
   for (const f of files) {
     const problem = validateFile(f);
     if (problem) {
       showError(problem);
       continue;
     }
-    if (!addSource(f.name, await f.text())) break;
+    if (!addText(f.name, await f.text(), { modified: new Date(f.lastModified).toISOString().slice(0, 10), chat })) break;
   }
 }
 
@@ -62,6 +97,7 @@ export async function loadSample() {
         return res.text();
       }),
     );
+    clearUndo();
     state.sources = [];
     list.forEach((s, i) => addSource(s.name, texts[i], s.private));
     say(`Sample year loaded (${list.length} sources). The private notes are pre-marked Private.`);
@@ -77,6 +113,7 @@ export function renderSources() {
   $('source-count').textContent = `${state.sources.length} of ${MAX_SOURCES} sources`;
   if (!state.sources.length) {
     list.replaceChildren(h('li', { class: 'hint', text: 'Nothing added yet.' }));
+    afterRender(list);
     return;
   }
   list.replaceChildren(
@@ -89,10 +126,9 @@ export function renderSources() {
         title: 'Private sources never reach your shared story',
         onclick: () => {
           s.private = !s.private;
-          lock.setAttribute('aria-pressed', String(s.private));
-          lock.replaceChildren(icon(s.private ? 'lock' : 'unlock', { size: 16 }));
-          chip.classList.toggle('is-private', s.private);
           save();
+          renderSources(); // notes under the chip say whether it is private
+          $('sources').children[state.sources.indexOf(s)].querySelector('[aria-pressed]').focus();
         },
       });
       lock.replaceChildren(icon(s.private ? 'lock' : 'unlock', { size: 16 }));
@@ -104,7 +140,7 @@ export function renderSources() {
         { class: `source-chip${s.private ? ' is-private' : ''}` },
         icon(iconForSource(s.name), { size: 16 }),
         h('span', { class: 'source-name', text: s.name }),
-        h('span', { class: 'type-chip', text: detectKind(s.name, s.text) }),
+        h('span', { class: 'type-chip', text: s.chat ? 'Chat' : detectKind(s.name, s.text) }),
         h('span', { class: 'source-count', text: count }),
         lock,
         h(
@@ -113,26 +149,22 @@ export function renderSources() {
             type: 'button',
             class: 'icon-btn',
             'aria-label': `Remove ${s.name}`,
-            onclick: () => {
-              state.sources = state.sources.filter((x) => x !== s);
-              state.sessionId = null;
-              renderSources();
-              save();
-              $('load-sample').focus();
-            },
+            onclick: () => removeSource(s, renderSources),
           },
           icon('x', { size: 16 }),
         ),
+        s.cut ? h('p', { class: 'hint small source-note', text: cutNote('This source', s.cut) }) : '',
       );
       return chip;
     }),
   );
+  afterRender(list);
 }
 
 /** Wire the single drop zone: drag-and-drop plus the Browse button. */
 export function initDropzone() {
   const zone = $('dropzone');
-  $('browse').addEventListener('click', () => $('file-input').click());
+  $('browse').addEventListener('click', () => openPicker());
   zone.addEventListener('dragover', (e) => {
     e.preventDefault();
     zone.classList.add('is-drop');

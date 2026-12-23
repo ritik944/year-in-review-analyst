@@ -32,7 +32,8 @@ export const EVENT_KINDS = ['turning_point', 'high', 'low', 'milestone'];
 
 /** A key dated moment shown on the year graph. Each must cite evidence. */
 export const EventSchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** YYYY-MM when the evidence gives only a month. */
+  date: z.string().regex(/^\d{4}-\d{2}(-\d{2})?$/),
   title: z.string().max(60),
   kind: z.enum(EVENT_KINDS),
   evidenceIds,
@@ -95,15 +96,20 @@ export const OUTPUT_SCHEMAS = {
 };
 
 // ---- Request bodies ----
+const sourceId = z.string().regex(/^S\d{1,3}$/);
 const SourceSchema = z.object({
-  id: z.string().regex(/^S\d{1,2}$/),
+  id: sourceId,
   name: z.string().max(200),
   text: z.string().max(200_000),
   private: z.boolean().default(false),
 });
 const sources = z.array(SourceSchema).min(1).max(5);
 const reviewType = z.enum(['personal', 'team']).default('personal');
-const insights = z.array(InsightSchema).max(40).default([]);
+/** `basis`: earlier lines, or whole sources, that an insight was made from but does not cite (see public/js/results.js). */
+const insights = z
+  .array(InsightSchema.extend({ basis: evidenceIds }))
+  .max(40)
+  .default([]);
 /** User-supplied corrections/context notes, passed to every task as labeled user context. */
 const context = z.array(z.string().max(500)).max(10).default([]);
 /** Item-level privacy: evidence ids excluded from the shareable story. */
@@ -118,10 +124,7 @@ const followUp = {
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
   /** Current private flags; overrides the flags stored in the session. */
-  privateSourceIds: z
-    .array(z.string().regex(/^S\d{1,2}$/))
-    .max(5)
-    .optional(),
+  privateSourceIds: z.array(sourceId).max(5).optional(),
 };
 
 export const RequestSchema = z

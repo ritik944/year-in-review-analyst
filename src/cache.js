@@ -12,6 +12,15 @@ export class LruCache {
     this.ttlMs = ttlMs;
     /** @type {Map<string, {value: T, expires: number}>} */
     this.store = new Map();
+    /** @type {Map<string, NodeJS.Timeout>} removes each entry when it expires, even if it is never read again */
+    this.timers = new Map();
+  }
+
+  /** @param {string} key */
+  delete(key) {
+    clearTimeout(this.timers.get(key));
+    this.timers.delete(key);
+    this.store.delete(key);
   }
 
   /** @param {string} key @returns {T|undefined} */
@@ -19,16 +28,20 @@ export class LruCache {
     const hit = this.store.get(key);
     if (!hit) return undefined;
     this.store.delete(key);
-    if (hit.expires < Date.now()) return undefined;
+    if (hit.expires < Date.now()) {
+      this.delete(key);
+      return undefined;
+    }
     this.store.set(key, hit);
     return hit.value;
   }
 
   /** @param {string} key @param {T} value @param {number} [ttlMs] overrides the default TTL for this entry */
   set(key, value, ttlMs = this.ttlMs) {
-    this.store.delete(key);
+    this.delete(key);
     this.store.set(key, { value, expires: Date.now() + ttlMs });
-    if (this.store.size > this.max) this.store.delete(/** @type {string} */ (this.store.keys().next().value));
+    this.timers.set(key, setTimeout(() => this.delete(key), ttlMs).unref());
+    if (this.store.size > this.max) this.delete(/** @type {string} */ (this.store.keys().next().value));
   }
 }
 

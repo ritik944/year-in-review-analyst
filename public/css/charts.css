@@ -1,0 +1,423 @@
+/* Stage 3: charts, progress, undo and the theme switch. Colours come from the variables in styles.css. */
+
+/* ---------- header switch ---------- */
+.theme-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+}
+@supports not (color: light-dark(#fff, #000)) {
+  /* Here the switch could not do anything (see styles.css). */
+  .theme-pick {
+    display: none;
+  }
+}
+.theme-pick select {
+  min-height: 40px;
+  padding: 0 0.5rem;
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+}
+
+/* ---------- progress and undo ---------- */
+.progress {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--tint);
+  border-radius: var(--radius);
+}
+.progress-step {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 28px;
+  color: var(--meta);
+}
+.progress-step[data-status='current'] {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.progress-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+}
+[data-status='done'] .progress-mark {
+  border-color: transparent;
+  color: var(--primary);
+}
+[data-status='current'] .progress-mark {
+  border-color: var(--primary);
+  border-right-color: transparent;
+  animation: spin 700ms linear infinite;
+}
+.undo-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.5rem 0;
+  overflow-wrap: anywhere;
+}
+.undo-source:empty {
+  display: none;
+}
+
+/* ---------- chart cards ---------- */
+.charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  margin-top: 1.75rem;
+}
+.charts:empty {
+  display: none;
+}
+.chart {
+  min-width: 0;
+  padding: 1.25rem 1rem;
+  background: var(--tint);
+  border-radius: 20px;
+}
+.chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.chart-head h3 {
+  margin: 0;
+}
+.chart button[aria-pressed='true'].secondary {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.chart-summary {
+  margin: 0.4rem 0 1rem;
+  color: var(--meta);
+  max-width: 80ch;
+}
+.chart-empty {
+  margin: 0;
+}
+
+/* ---------- daily activity ---------- */
+.heat-scroll {
+  overflow-x: auto;
+  padding: 4px 0;
+}
+.heat {
+  display: grid;
+  grid-template-columns: repeat(var(--weeks), 24px);
+  grid-template-rows: 22px repeat(7, 24px);
+  width: max-content;
+  margin: 0 auto;
+  padding: 0 4px;
+}
+.heat-month {
+  grid-row: 1;
+  font-size: 0.85rem;
+  color: var(--meta);
+}
+/* A 24px target with a 20px square drawn inside it, which leaves the gap between days. */
+.heat .day {
+  display: block;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 7px;
+  background-clip: padding-box;
+}
+.heat .day:hover:not(:disabled) {
+  filter: none;
+  border-color: var(--control);
+}
+.heat .day[aria-pressed='true'] {
+  border-color: var(--foreground);
+}
+.heat .day:focus-visible {
+  position: relative;
+}
+.heat .heat-0,
+.heat-scale .heat-0 {
+  background-color: var(--border);
+}
+.heat .heat-1,
+.heat-scale .heat-1 {
+  background-color: var(--heat1);
+}
+.heat .heat-2,
+.heat-scale .heat-2 {
+  background-color: var(--heat2);
+}
+.heat .heat-3,
+.heat-scale .heat-3 {
+  background-color: var(--heat3);
+}
+.heat .heat-4,
+.heat-scale .heat-4 {
+  background-color: var(--heat4);
+}
+.heat-scale,
+.heat-scale .key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.7rem;
+}
+.heat-scale .key {
+  gap: 0.3rem;
+}
+.heat-scale i {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+.day-entries h4 {
+  color: var(--foreground);
+}
+.day-entries ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- monthly columns ---------- */
+.chart h4 {
+  margin: 0.5rem 0;
+}
+.plot,
+.x-axis,
+.energy-strip {
+  margin-left: 2.6rem;
+}
+.plot {
+  position: relative;
+  height: 200px;
+  margin-top: 0.75rem;
+}
+.grid-lines,
+.columns {
+  position: absolute;
+  inset: 0;
+}
+.grid-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--border);
+}
+.grid-line.is-zero {
+  border-color: var(--control);
+}
+.grid-line span {
+  position: absolute;
+  right: calc(100% + 0.35rem);
+  top: -0.65em;
+  font-size: 0.75rem;
+  color: var(--meta);
+  white-space: nowrap;
+}
+.columns,
+.x-axis,
+.energy-strip {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+.chart .column {
+  position: relative;
+  display: block;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+}
+.chart .column:hover:not(:disabled) {
+  filter: none;
+  background: color-mix(in srgb, var(--control) 12%, transparent);
+}
+.seg {
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  max-width: 48px;
+  margin: 0 auto;
+  min-height: 3px; /* a small value is still visible */
+  background-clip: padding-box;
+}
+/* The 2px gap between stacked segments. */
+.seg ~ .seg {
+  border-bottom: 2px solid var(--tint);
+}
+.seg.is-top {
+  border-radius: 4px 4px 0 0;
+}
+.seg ~ .seg.is-below {
+  border-bottom: 0;
+  border-top: 2px solid var(--tint);
+}
+.c-load {
+  background-color: var(--primary);
+}
+.c-1 {
+  background-color: var(--c1);
+}
+.c-2 {
+  background-color: var(--c2);
+}
+.c-3 {
+  background-color: var(--c3);
+}
+.c-4 {
+  background-color: var(--c4);
+}
+.c-5 {
+  background-color: var(--c5);
+}
+.c-other {
+  background-color: var(--c-other);
+}
+/* Hatched, so it is not told apart from "Other" by shade alone. */
+.c-none {
+  background-image: repeating-linear-gradient(45deg, var(--c-other) 0 3px, transparent 3px 6px);
+}
+.x-axis {
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--meta);
+  padding-top: 0.25rem;
+}
+.x-short {
+  display: none;
+}
+.energy-strip {
+  gap: 2px;
+}
+.energy-strip li {
+  display: grid;
+  justify-items: center;
+  padding: 0.4rem 0;
+  background: var(--background);
+  border-radius: 8px;
+  color: var(--dt);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+}
+.energy-key {
+  display: none;
+  color: var(--meta);
+  white-space: pre-wrap;
+}
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.1rem;
+  overflow-wrap: anywhere;
+}
+.chart-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.chart-legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+/* ---------- tables and tooltip ---------- */
+.chart-table {
+  max-height: 24rem;
+  overflow: auto;
+}
+.chart-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+.chart-table caption {
+  text-align: left;
+  color: var(--meta);
+  padding-bottom: 0.4rem;
+}
+.chart-table th,
+.chart-table td {
+  padding: 0.4rem 0.75rem 0.4rem 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.chart-tip {
+  position: fixed;
+  z-index: 30;
+  max-width: min(18rem, calc(100vw - 8px));
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.chart-tip[hidden] {
+  display: none;
+}
+
+/* The words no longer fit side by side: show the symbols with a key, and keep the words for screen readers. */
+@media (max-width: 1000px) {
+  .energy-strip li {
+    position: relative;
+  }
+  .energy-strip .word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .energy-key {
+    display: block;
+  }
+}
+@media (max-width: 700px) {
+  .chart {
+    padding: 1rem 0.5rem;
+  }
+  .x-long {
+    display: none;
+  }
+  .x-short {
+    display: inline;
+  }
+  .plot,
+  .x-axis,
+  .energy-strip {
+    margin-left: 2.25rem;
+  }
+  .energy-strip {
+    gap: 1px;
+  }
+}
+/* Forced colours drop backgrounds; keep the marks visible. */
+@media (forced-colors: active) {
+  .seg,
+  .heat .day,
+  .heat-scale i,
+  .chart-legend i {
+    forced-color-adjust: none;
+  }
+}

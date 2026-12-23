@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { signUp, loadAndAnalyze, nextStage, eventCards } from './helpers.js';
+import { signUp, loadAndAnalyze, nextStage, eventCards, detailPanel, showView } from './helpers.js';
 
 test('API rejects unauthenticated AI calls', async ({ request }) => {
   const res = await request.post('/api/ai', { data: { task: 'analyze' } });
@@ -11,19 +11,22 @@ test('full journey through the stages: analyze, graph, insights, ask, challenge,
   await expect(page.getByRole('button', { name: /Bring your year/ })).toHaveAttribute('aria-current', 'step');
   await expect(page.getByRole('button', { name: /Insights/ })).toBeDisabled(); // locked until analysis
 
-  // Stage 2: the vertical year graph, an event, its lineage and evidence
+  // Stage 2: the yearline, an event, its direct causes and effects, and evidence
   await loadAndAnalyze(page);
   await expect(page.getByRole('button', { name: /Your year/ })).toHaveAttribute('aria-current', 'step');
   await expect(page.getByRole('button', { name: /Bring your year/ })).toContainText('completed');
   await expect(page.locator('#stats .stat-card')).toHaveCount(3);
   await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeVisible();
-  const detail = page.locator('#yg-detail');
+  const detail = detailPanel(page);
+  await expect(detail.getByRole('heading', { name: '2026 at a glance' })).toBeVisible();
+  await showView(page, 'Vertical');
   await eventCards(page).nth(1).click();
   await expect(eventCards(page).nth(1)).toHaveAttribute('aria-pressed', 'true');
   await expect(detail.getByRole('heading', { name: 'Led to' })).toBeVisible();
   await expect(detail.getByRole('heading', { name: 'Caused by' })).toBeVisible();
   expect(await page.locator('.ev-card.in-lin').count()).toBeGreaterThan(1);
-  expect(await page.locator('.lk-group').count()).toBeGreaterThan(0);
+  await expect(page.locator('.ev-card').getByText('Led to this')).toBeVisible();
+  await expect(page.locator('.ev-card').getByText('Came from this')).toBeVisible();
   await detail
     .getByRole('button', { name: /^S\d-L\d+$/ })
     .first()
@@ -32,9 +35,9 @@ test('full journey through the stages: analyze, graph, insights, ask, challenge,
   await page.getByRole('list', { name: 'Lineage paths' }).getByRole('button').first().click();
   await detail.getByRole('button', { name: 'Clear' }).click();
   await expect(page.locator('.ev-card.in-lin')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Table', exact: true }).click();
-  await expect(page.locator('#event-table')).toBeVisible();
-  await page.getByRole('button', { name: 'Graph', exact: true }).click();
+  await showView(page, 'Table');
+  await expect(page.getByRole('table', { name: /Every month of 2026/ })).toBeVisible();
+  await showView(page, 'Horizon');
 
   // Stage 3: compact cards, thin-evidence pill, filters, private
   await nextStage(page, 'Insights');
@@ -78,7 +81,7 @@ test('full journey through the stages: analyze, graph, insights, ask, challenge,
 
   const ctx = await browser.newContext(); // logged-out
   const anon = await ctx.newPage();
-  await anon.goto(link.replace(/^https?:\/\/[^/]+/, 'http://localhost:3100'));
+  await anon.goto(link);
   await expect(anon.getByRole('heading', { name: 'My 2026 in review' })).toBeVisible();
   await expect(anon.locator('body')).not.toContainText(/therapy/i);
   await ctx.close();

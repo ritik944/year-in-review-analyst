@@ -8,6 +8,7 @@ import { securityHeaders } from './middleware/security.js';
 import { ipLimiter } from './middleware/rateLimit.js';
 import { requestId, errorHandler } from './errors.js';
 import { aiRouter } from './routes/ai.js';
+import { organizeRouter } from './routes/organize.js';
 import { createGenerator } from './llm/gateway.js';
 import { staticAssets, buildIdOf } from './assets.js';
 
@@ -28,7 +29,7 @@ function setStaticHeaders(res, filePath) {
 /**
  * Express app factory (exported for tests; `server.js` only boots it).
  * @param {import('./config.js').Config} config
- * @param {{generate?: (task: import('./schemas.js').Task, ctx: any) => Promise<any>, verify?: (token: string) => Promise<string|null>, buildId?: string}} [deps]
+ * @param {{generate?: (task: any, ctx: any) => Promise<any>, verify?: (token: string) => Promise<string|null>, buildId?: string}} [deps]
  */
 export function createApp(config, { generate = createGenerator(config), verify, buildId = buildIdOf(process.env, version) } = {}) {
   const app = express();
@@ -39,12 +40,13 @@ export function createApp(config, { generate = createGenerator(config), verify, 
 
   app.get('/config.js', (_req, res) => {
     res.type('application/javascript').set('Cache-Control', 'no-cache');
-    res.send(`window.APP_CONFIG=${JSON.stringify({ supabaseUrl: config.supabaseUrl, supabaseAnonKey: config.supabaseAnonKey })};`);
+    const { supabaseUrl, supabaseAnonKey, googleEnabled = false, vaultEnabled = false } = config;
+    res.send(`window.APP_CONFIG=${JSON.stringify({ supabaseUrl, supabaseAnonKey, googleEnabled, vaultEnabled })};`);
   });
   app.get('/vendor/supabase.js', (_req, res) => res.sendFile(SUPABASE_BUNDLE, { maxAge: 30 * DAY }));
   app.get('/healthz', (_req, res) => res.json({ ok: true }));
 
-  app.use('/api', ipLimiter(), aiRouter(config, generate, verify));
+  app.use('/api', ipLimiter(), aiRouter(config, generate, verify), organizeRouter(config, generate, verify));
   app.use(staticAssets({ root, buildId, supabasePath: SUPABASE_BUNDLE }));
   app.use(express.static(path.join(root, 'public'), { setHeaders: setStaticHeaders }));
   app.use(errorHandler);

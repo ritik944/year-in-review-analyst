@@ -4,7 +4,7 @@ import path from 'node:path';
 import express, { Router } from 'express';
 
 const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
-const PAGES = ['index.html', 'app.html', 'share.html'];
+const PAGES = ['index.html', 'app.html', 'share.html', 'privacy.html'];
 /** Root-relative static references in HTML (`href="/styles.css"`, `src="/js/app.js"`), except the dynamic `/config.js`. */
 const LOCAL_ASSET = /\b(href|src)="\/(?!\/|v\/|config\.js")([^"?#]+\.(?:js|css|svg|png|ico|webp|woff2))"/g;
 

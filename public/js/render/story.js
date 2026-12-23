@@ -1,7 +1,9 @@
-import { $, h } from '../dom.js';
+import { $, h, plural } from '../dom.js';
 import { state } from '../state.js';
 import { icon } from '../icons.js';
-import { privacySummary } from '../privacy.js';
+import { privacySummary, privacyPrint } from '../privacy.js';
+import { goneFrom } from '../results.js';
+import { reviewedYear } from '../years.js';
 
 /** @returns {string} Base64url of the story JSON (UTF-8 safe). */
 export function encodeStory(story) {
@@ -24,21 +26,20 @@ export function storyMarkdown(story) {
 /** Trigger a client-side Markdown download. */
 export function downloadMarkdown(story) {
   const url = URL.createObjectURL(new Blob([storyMarkdown(story)], { type: 'text/markdown' }));
-  const a = h('a', { href: url, download: 'my-2026-in-review.md' });
+  const a = h('a', { href: url, download: `my-${reviewedYear(state.coverage) ?? 'year'}-in-review.md` });
   document.body.append(a);
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
 }
 
-const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-
 /** Live privacy checklist counts, computed from current state. */
 export function privacyCounts() {
+  const gone = goneFrom(state.sources);
   return {
     sources: state.sources.filter((x) => x.private).length,
     insights: state.insights.filter((x) => x.private).length,
-    lines: state.privateEvidenceIds.length,
+    lines: state.privateEvidenceIds.filter((id) => !gone(id)).length,
   };
 }
 
@@ -46,8 +47,12 @@ export function privacyCounts() {
 export function renderStory() {
   const has = Boolean(state.story);
   const c = privacyCounts();
-  $('copy-link').disabled = !has;
-  $('download-md').disabled = !has;
+  // A story written before something was made private may still tell it, so it cannot be shared as it is.
+  const outdated = has && Boolean(state.storyPrint) && state.storyPrint !== privacyPrint();
+  $('copy-link').disabled = !has || outdated;
+  $('download-md').disabled = !has || outdated;
+  $('story-stale').hidden = !outdated;
+  if (outdated) $('share-url').textContent = '';
   $('privacy-checklist').replaceChildren(
     ...[
       ['Sources kept private', c.sources, `of ${plural(state.sources.length, 'source')}`],

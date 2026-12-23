@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Privacy · Yearline</title>
+    <link rel="icon" href="/img/logo.svg" type="image/svg+xml" />
+    <script src="/js/theme.js"></script>
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/css/vault.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to main content</a>
+    <main id="main" class="privacy" tabindex="-1">
+      <p><a href="/">Back to Yearline</a></p>
+      <h1>Privacy and your data</h1>
+      <p>A plain description of what happens to what you add. Checked against the code in December 2026.</p>
+
+      <h2>The short version</h2>
+      <ul>
+        <li>To analyze your year, our server and Claude, an AI made by Anthropic, read your text.</li>
+        <li>
+          <strong>Organizing and analysis are not end-to-end encrypted.</strong> The connection is encrypted on a hosted copy, but the text
+          is readable at the other end.
+        </li>
+        <li>Only a year you choose to save is end-to-end encrypted.</li>
+        <li>Marking something private keeps it out of your shared story. It does not hide it from analysis.</li>
+      </ul>
+
+      <h2>In your browser</h2>
+      <ul>
+        <li>
+          Your sources, notes, questions, results and sign-in are kept in this tab’s session storage. Signing out wipes it. Closing the tab
+          normally clears it too, though a browser that restores closed tabs may bring it back.
+        </li>
+        <li>One thing outlives the tab and sign-out: your light or dark theme choice, if you make one.</li>
+        <li>
+          The text of private sources is kept in memory only and is not written to storage. A reload loses it. If you mark one line private
+          in a source that is not private, the line is still in that source’s stored text.
+        </li>
+        <li>
+          A source you removed, and the text from before you organized it, are also held in memory only, so that you can undo. A reload
+          loses them.
+        </li>
+        <li>
+          Results can quote or summarize private text. Those results are kept in the tab’s storage like other results. The entries listed in
+          the activity chart are not, when they come from a private source or line.
+        </li>
+        <li>
+          When you remove a source, or change its text by organizing it, the results that rest on it are no longer kept in storage. They
+          stay on screen until you analyze again or reload.
+        </li>
+        <li>The names of private sources are stored in the tab.</li>
+        <li>We do not use analytics or advertising scripts, and our server sets no cookies.</li>
+      </ul>
+
+      <h2>On our server</h2>
+      <ul>
+        <li>
+          When you organize, analyze, ask or write a story, your browser sends the text to our server, private text included. Organizing
+          sends the whole of that source to Claude. Before a story is written, the server removes private items.
+        </li>
+        <li>
+          Parsed entries are held in memory for 30 minutes from when your browser last sent your sources, so follow-up questions need not
+          send everything again. Then they are removed.
+        </li>
+        <li>Answers, including organized text, are cached in memory and removed 10 minutes after they were last asked for.</li>
+        <li>
+          Our server has no database of its own and does not write your text to files or logs. Error logs record the kind of error and a
+          random request number.
+        </li>
+        <li>To limit abuse, request counts by IP address and account are held in memory for a minute or two.</li>
+      </ul>
+
+      <h2>Anthropic (Claude)</h2>
+      <p>
+        Our server sends your entries, notes and questions to Anthropic’s commercial API. These statements are from Anthropic’s own pages,
+        checked in December 2026.
+      </p>
+      <ul>
+        <li>
+          <strong>Retention:</strong> Anthropic says it deletes API inputs and outputs from its backend within 30 days of receipt or
+          generation. Its exceptions include services with longer retention that the customer controls, other agreements, enforcing its
+          Usage Policy and complying with law.
+        </li>
+        <li>
+          <strong>Flagged content:</strong> if its safety systems flag content as breaking the Usage Policy, Anthropic says it keeps inputs
+          and outputs for up to 2 years and safety scores for up to 7 years.
+        </li>
+        <li>
+          <strong>Training:</strong> Anthropic says that by default it will not use inputs or outputs from its commercial products to train
+          its models. The exception is data a customer chooses to share, for example as feedback.
+        </li>
+        <li>
+          <strong>Caching:</strong> we use prompt caching. Anthropic says cached forms of a request are held in memory only, for at least 5
+          minutes after they were last used, and then promptly deleted.
+        </li>
+      </ul>
+      <p>
+        Sources:
+        <a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data" rel="noopener noreferrer"
+          >retention</a
+        >,
+        <a href="https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training" rel="noopener noreferrer">training</a>,
+        <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching" rel="noopener noreferrer">prompt caching</a>. These
+        pages can change; they are the authority, not this summary.
+      </p>
+
+      <h2>Your saved year (if this copy offers saving)</h2>
+      <ul>
+        <li>Saving happens only when you press save. It includes your whole year, private text too.</li>
+        <li>
+          Your browser encrypts it (AES-256) before upload. The key is protected by your passphrase and, separately, by your recovery code.
+          Neither one is sent to us or to the database.
+        </li>
+        <li>
+          The database stores the encrypted data, the values needed to decrypt it with your secret, your account id and the dates. It can
+          see how large it is and when it changed.
+        </li>
+        <li><strong>If you lose both your passphrase and your recovery code, nobody can recover the saved year.</strong></li>
+        <li>
+          You can delete it in the app at any time. The database provider’s backups may keep a copy of the encrypted data for a while.
+        </li>
+      </ul>
+
+      <h2>What encryption does not protect against</h2>
+      <ul>
+        <li>
+          You still have to trust the code we send to your browser. A changed or hacked copy of the site could read your passphrase or your
+          year.
+        </li>
+        <li>Someone who gets the encrypted data can try to guess your passphrase. A long one is much harder to guess.</li>
+        <li>Whoever controls the database can delete your saved year or put back an older copy.</li>
+        <li>Malicious software or browser extensions on your device, or someone using your unlocked tab, can read what you can read.</li>
+      </ul>
+
+      <h2>Other services</h2>
+      <ul>
+        <li>
+          <strong>Supabase</strong> handles sign-in and, for saved years, storage. It receives your email address and password or sign-in
+          details. Your password goes to Supabase, not to our server.
+        </li>
+        <li>
+          <strong>The hosting provider</strong> runs our server. Traffic passes through it, and it can keep its own technical logs, such as
+          IP addresses.
+        </li>
+        <li>
+          <strong>Google</strong>, only if this copy offers Google sign-in and you use it. Supabase handles the sign-in exchange with
+          Google, so Google’s access token passes through Supabase. Your browser removes it before the sign-in is stored.
+        </li>
+        <li>
+          <strong>Google Calendar</strong>, only if this copy offers it and you connect it. Access is read-only, so Yearline cannot change
+          your calendar. Your browser fetches the events from Google, and the calendar access token is not sent to our server. The events
+          then count as a source like any other. You can remove access at any time under
+          <a href="https://myaccount.google.com/connections" rel="noopener noreferrer">third-party connections in your Google Account</a>.
+        </li>
+      </ul>
+
+      <h2>Chat exports and other people</h2>
+      <p>
+        A WhatsApp export is recognised and marked private, whether you choose, drop or paste it, so it stays out of your shared story
+        unless you unlock it. A chat export contains other people’s names and messages. Adding it sends their words to our server and to
+        Claude. Only add chats you are allowed to use, and remove what you do not need.
+      </p>
+
+      <h2>Shared stories</h2>
+      <p>
+        A share link holds the whole story inside the link itself. Anyone who has the link can read it, and it cannot be withdrawn. Read the
+        story before you share it: private items are filtered out, but no filter is perfect.
+      </p>
+
+      <h2>Contact</h2>
+      <p>
+        To report a privacy or security problem, use the project’s
+        <a href="https://github.com/ritik944/year-in-review-analyst/security/advisories" rel="noopener noreferrer">security advisory page</a
+        >. Please do not post private details in public issues.
+      </p>
+    </main>
+  </body>
+</html>

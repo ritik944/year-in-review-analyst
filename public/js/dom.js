@@ -63,3 +63,6 @@ export function svgEl(tag, attrs = {}, ...kids) {
   node.append(...kids);
   return node;
 }
+
+/** "1 line", "2 lines"; pass `many` for irregular words. */
+export const plural = (n, word, many = `${word}s`) => `${n.toLocaleString('en')} ${n === 1 ? word : many}`;

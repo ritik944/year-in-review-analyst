@@ -2,17 +2,26 @@
 import { $, h, say, showError, focusHeading } from './dom.js';
 import { state, save, loadState, wipeState } from './state.js';
 import { callAI, setSession } from './api.js';
-import { addSource, addFiles, loadSample, renderSources, initDropzone, MAX_FILE_BYTES } from './sources.js';
+import { addText, addFiles, loadSample, renderSources, initDropzone, MAX_FILE_BYTES } from './sources.js';
 import { renderInsights } from './render/insights.js';
-import { renderTables } from './render/timeline.js';
 import { renderPlan } from './render/plan.js';
 import { renderChat, renderSuggestions } from './render/chat.js';
 import { renderStory, shareUrl, downloadMarkdown } from './render/story.js';
 import { renderStats } from './stats.js';
+import { renderCharts } from './render/charts.js';
+import { startProgress, painted } from './progress.js';
+import { countItems } from './sourceMeta.js';
 import { renderYearGraph, initViewToggle, setYearGraphActive } from './yearGraph.js';
 import { initStages, goStage, refreshStages } from './stages.js';
 import { icon } from './icons.js';
+import { initOrganize, analyzeWithOrganizing } from './render/organize.js';
+import { basisOf, withBasis } from './results.js';
+import { initStaleNote } from './render/stale.js';
+import { privacyPrint } from './privacy.js';
 import { supabase } from './supabaseClient.js';
+import { initConnectors, checkReturn, leaveSignedOut } from './connectors/panel.js';
+import { isChatPick } from './connectors/fileExports.js';
+import { initVault } from './vaultPanel.js';
 const MAX_CONTEXT = 10;
 
 /**
@@ -53,7 +62,7 @@ function renderAll() {
   renderSources();
   renderYearGraph();
   renderStats();
-  renderTables();
+  renderCharts();
   renderInsights(challenge);
   renderChat();
   renderPlan(regenButton());
@@ -63,27 +72,47 @@ function renderAll() {
 }
 
 // ---- Tasks ----
+let analyzing = false; // a second click or Enter must not start (and pay for) a second analysis
 const analyze = () =>
+  !analyzing &&
   busy('Analyzing', async () => {
-    const data = await callAI('analyze');
-    Object.assign(state, {
-      insights: data.insights,
-      energy: data.monthlyEnergy,
-      coverage: data.coverage ?? [],
-      events: data.events ?? [],
-      links: data.links ?? [],
-      stats: data.stats ?? [],
-      plan: data.plan,
-      planStale: false,
-    });
-    renderAll();
-    return goStage('see', { focus: false });
+    analyzing = true;
+    const read = state.sources.map((s) => s.id); // they can change while Claude is working
+    const items = state.sources.reduce((n, s) => n + countItems(s.name, s.text), 0);
+    const progress = startProgress([`Reading your sources (${items} items)`, 'Waiting for Claude', 'Drawing your year']);
+    try {
+      progress.next();
+      await painted();
+      progress.next();
+      const data = await callAI('analyze');
+      progress.next();
+      await painted();
+      Object.assign(state, {
+        analyzedSources: read,
+        insights: data.insights.map((i) => withBasis(i, read)),
+        energy: data.monthlyEnergy.map((m) => withBasis(m, read)),
+        coverage: data.coverage ?? [],
+        events: data.events ?? [],
+        links: data.links ?? [],
+        stats: data.stats ?? [],
+        shortened: data.shortened ?? [],
+        charts: data.days ? { days: data.days, activity: data.activity, load: data.load, spend: data.spend } : null,
+        plan: { ...data.plan, basis: read },
+        planStale: false,
+      });
+      renderAll();
+      return goStage('see', { focus: false });
+    } finally {
+      analyzing = false;
+      progress.end();
+    }
   });
 
 const regeneratePlan = () =>
   busy('Regenerating plan', async () => {
+    const read = state.sources.map((s) => s.id);
     const data = await callAI('plan', { insights: state.insights });
-    Object.assign(state, { plan: data.plan, planStale: false });
+    Object.assign(state, { plan: { ...data.plan, basis: read }, planStale: false });
     $('challenge-result').hidden = true;
     renderPlan(regenButton());
     return goStage('plan', { focus: false });
@@ -95,9 +124,11 @@ const challenge = (insight, pushback) =>
     const i = state.insights.findIndex((x) => x.id === insight.id);
     const history = [...(insight.history ?? []), { verdict: data.verdict, reasoning: data.reasoning }].slice(-10);
     const after = data.verdict === 'withdrawn' ? null : data.revisedInsight.title;
+    // The new wording still comes from what the old one rested on, also where it no longer cites it.
+    const basis = [...new Set(basisOf(insight))];
     if (data.verdict === 'withdrawn') state.insights.splice(i, 1);
-    else state.insights[i] = { ...data.revisedInsight, private: insight.private, history };
-    state.chat.push({ kind: 'challenge', verdict: data.verdict, reasoning: data.reasoning, before: insight.title, after });
+    else state.insights[i] = { ...data.revisedInsight, basis, private: insight.private, history };
+    state.chat.push({ kind: 'challenge', verdict: data.verdict, reasoning: data.reasoning, before: insight.title, after, basis });
     state.planStale = true;
     renderInsights(challenge);
     renderChat();
@@ -116,8 +147,10 @@ const challenge = (insight, pushback) =>
 
 const ask = (question) =>
   busy('Asking', async () => {
+    const read = state.sources.map((s) => s.id);
     const data = await callAI('ask', { question, insights: state.insights });
-    state.chat.push({ kind: 'ask', question, answer: data.answer, evidenceIds: data.evidenceIds, sufficiency: data.evidenceSufficiency });
+    const { answer, evidenceIds, evidenceSufficiency: sufficiency } = data;
+    state.chat.push(withBasis({ kind: 'ask', question, answer, evidenceIds, sufficiency }, read));
     $('question').value = '';
     renderChat();
     goStage('ask', { focus: false });
@@ -126,8 +159,12 @@ const ask = (question) =>
 
 const makeStory = () =>
   busy('Generating story', async () => {
-    const { excluded, ...story } = await callAI('story', { insights: state.insights });
-    Object.assign(state, { story, excluded: excluded ?? null });
+    const storyPrint = privacyPrint(); // what was private when it was asked for
+    const storyBasis = state.sources.filter((s) => !s.private).map((s) => s.id);
+    const { title, sections, excluded } = await callAI('story', { insights: state.insights });
+    // Only the story itself: it is what the share link carries.
+    Object.assign(state, { story: { title, sections }, excluded: excluded ?? null, storyPrint, storyBasis });
+    $('share-url').textContent = '';
     renderStory();
     return $('story-title');
   });
@@ -185,11 +222,13 @@ function addContext() {
 // ---- Init ----
 async function init() {
   const { data } = await supabase.auth.getSession();
-  if (!data.session) return window.location.replace('/');
+  if (!data.session) return leaveSignedOut();
+  const back = await checkReturn(data.session);
+  if (!back) return;
   loadState(data.session.user.id);
   setSession(data.session);
   supabase.auth.onAuthStateChange((_e, s) => {
-    if (s) setSession(s);
+    if (s && s.user.id === data.session.user.id) setSession(s); // never another account's token, e.g. one broadcast by another tab
   });
   $('user-email').textContent = data.session.user.email;
   $('signout').addEventListener('click', async () => {
@@ -219,7 +258,9 @@ async function init() {
       renderSources();
     }),
   );
-  $('analyze').addEventListener('click', analyze);
+  initOrganize(analyze);
+  initStaleNote(analyzeWithOrganizing);
+  $('analyze').addEventListener('click', analyzeWithOrganizing);
   $('story').addEventListener('click', makeStory);
   $('copy-link').addEventListener('click', copyLink);
   $('download-md').addEventListener('click', () => state.story && downloadMarkdown(state.story));
@@ -233,14 +274,14 @@ async function init() {
     const text = $('paste-text').value;
     if (!text.trim()) return;
     if (text.length > MAX_FILE_BYTES) return showError('Pasted text is larger than 1 MB. Please trim it.');
-    if (addSource($('paste-name').value || 'pasted.md', text)) {
+    if (addText($('paste-name').value || 'pasted.md', text)) {
       $('paste-text').value = '';
       $('paste-panel').open = false;
     }
   });
   $('file-input').addEventListener('change', async (e) => {
     showError('');
-    await addFiles([...e.target.files]);
+    await addFiles([...e.target.files], isChatPick());
     e.target.value = '';
   });
   initDropzone();
@@ -251,6 +292,17 @@ async function init() {
     if (id === 'story') renderStory();
     setYearGraphActive(id === 'see');
   });
+  initConnectors(data.session, back);
+  initVault({ user: data.session.user, onRestore: showRestored });
+}
+
+/** Redraw everything after a saved year replaced the state. */
+function showRestored() {
+  document.querySelectorAll('input[name=reviewType]').forEach((r) => (r.checked = r.value === state.reviewType));
+  $('challenge-result').hidden = true;
+  $('share-url').textContent = '';
+  renderAll();
+  goStage(state.stage, { focus: false });
 }
 initViewToggle();
 init();

@@ -1,0 +1,106 @@
+/* Google sign-in and the connectors panel. */
+
+/* The light Google button, in both themes (see the --google-* variables). */
+.lg-google-btn,
+.lg-google-btn:hover:not(:disabled) {
+  width: 100%;
+  min-height: 44px;
+  gap: 10px;
+  padding: 0 12px;
+  background: var(--google-bg);
+  border: 1px solid var(--google-border);
+  color: var(--google-text);
+  font-size: 14px;
+  filter: none;
+}
+.lg-google-btn:hover:not(:disabled) {
+  background: var(--google-bg-hover);
+}
+.lg-google[hidden] {
+  display: none;
+}
+.lg-or {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.9rem 0;
+  color: var(--meta);
+  font-size: 0.85rem;
+}
+.lg-or::before,
+.lg-or::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+
+.connectors {
+  margin-top: 1rem;
+}
+.connectors h3 {
+  margin: 0 0 0.25rem;
+}
+.conn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.conn:last-child {
+  border-bottom: 0;
+}
+.conn-text {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.conn h4,
+.connectors .notice h4 {
+  margin: 0;
+  font-size: 1rem;
+}
+.conn p {
+  margin: 0.15rem 0 0;
+  color: var(--meta);
+}
+.conn-steps > summary {
+  width: fit-content;
+  min-height: 24px;
+  margin-top: 0.25rem;
+}
+.conn-steps ol {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}
+.conn-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.conn-action select {
+  min-height: 40px;
+  padding: 0 0.5rem;
+  font: inherit;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--muted-foreground);
+  border-radius: var(--radius);
+}
+.connectors .notice {
+  display: block;
+}
+.connectors .notice[hidden] {
+  display: none;
+}
+.conn-status {
+  margin: 0.5rem 0 0;
+}
+.conn-status:empty {
+  display: none;
+}
+.conn-status.is-error {
+  color: var(--destructive);
+}

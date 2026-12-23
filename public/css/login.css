@@ -4,11 +4,11 @@
   --lg-glow-b: rgb(139 92 246 / 18%);
   --lg-glow-c: rgb(56 189 248 / 14%);
 }
-@media (prefers-color-scheme: dark) {
+@supports (color: light-dark(#fff, #000)) {
   .login-page {
-    --lg-glow-a: rgb(99 102 241 / 30%);
-    --lg-glow-b: rgb(139 92 246 / 24%);
-    --lg-glow-c: rgb(56 189 248 / 12%);
+    --lg-glow-a: light-dark(rgb(99 102 241 / 22%), rgb(99 102 241 / 30%));
+    --lg-glow-b: light-dark(rgb(139 92 246 / 18%), rgb(139 92 246 / 24%));
+    --lg-glow-c: light-dark(rgb(56 189 248 / 14%), rgb(56 189 248 / 12%));
   }
 }
 .login {
@@ -130,9 +130,7 @@
   border-color: var(--foreground);
 }
 .lg-field input:focus-visible {
-  outline: none;
   border-color: var(--ring);
-  box-shadow: var(--focus);
 }
 .lg-field input[aria-invalid='true'] {
   border-color: var(--destructive);

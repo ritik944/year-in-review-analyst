@@ -1,4 +1,6 @@
 // @ts-check
+import { reviewedYear } from '../prompts.js';
+
 /** Deterministic fixtures that cite real evidence ids from the input (stable E2E). */
 
 const pick = (items, re, limit = 4) =>
@@ -19,7 +21,7 @@ function analyze({ items, stats }) {
       .slice(0, 3)
       .map((i) => i.id);
   const summerIds = items
-    .filter((i) => ['2026-07', '2026-08', '2026-09'].includes(i.month))
+    .filter((i) => ['07', '08', '09'].includes(i.month?.slice(5)))
     .slice(0, 3)
     .map((i) => i.id);
   const insights = [
@@ -77,7 +79,7 @@ function analyze({ items, stats }) {
           ),
     };
   });
-  const dated = items.filter((i) => i.date && /^\d{4}-\d{2}-\d{2}$/.test(i.date));
+  const dated = items.filter((i) => i.month && !i.cont).map((i) => ({ ...i, date: i.date ?? i.month }));
   const firstOf = (re) => dated.find((i) => re.test(i.text));
   const eventSpecs = [
     ['turning_point', /role|promot|lead/i, 'Role change'],
@@ -169,17 +171,66 @@ function plan({ insights }) {
   };
 }
 
-function story({ insights }) {
+function story({ insights, coverage }) {
+  const year = reviewedYear({ coverage });
   return {
-    title: 'My 2026 in review',
+    title: year ? `My ${year} in review` : 'My year in review',
     sections: [
       { heading: 'The shape of the year', body: 'A year of growth with real costs, told honestly.' },
       ...insights.slice(0, 4).map((i) => ({ heading: i.title, body: i.explanation })),
-      { heading: 'Looking ahead', body: 'In 2027: fewer meetings, real breaks, and clearer records.' },
+      { heading: 'Looking ahead', body: `${year ? `In ${year + 1}` : 'Next year'}: fewer meetings, real breaks, and clearer records.` },
     ],
   };
 }
 
-const TASKS = { analyze, ask, challenge, plan, story };
-/** @type {(task: import('../schemas.js').Task, ctx: any) => Promise<any>} */
+const WRITTEN =
+  /\b(\d{1,2}) (January|February|March|April|May|June|July|August|September|October|November|December) (\d{4})\b|\b\d{4}-\d{2}-\d{2}\b/;
+const IN_MONTH = /\bin (January|February|March|April|May|June|July|August|September|October|November|December)\b/;
+const numberOf = (name) => new Date(`${name} 1, 2000`).getMonth() + 1;
+const two = (n) => String(n).padStart(2, '0');
+
+/** One segment per paragraph: its written date, else an "in April" month, else unplaced. */
+function organize({ lines, modified }) {
+  const paragraphs = [];
+  let open = false;
+  for (const line of lines) {
+    if (!line.text.trim()) open = false;
+    else if (open) paragraphs[paragraphs.length - 1].push(line);
+    else {
+      paragraphs.push([line]);
+      open = true;
+    }
+  }
+  let year = modified?.slice(0, 4) ?? '2026';
+  const segments = paragraphs.map((p) => {
+    const text = p.map((l) => l.text).join('\n');
+    const segment = {
+      startLine: p[0].n,
+      endLine: p[p.length - 1].n,
+      title: p[0].text
+        .replace(/[#[\]]/g, '')
+        .trim()
+        .split(/\s+/)
+        .slice(0, 6)
+        .join(' '),
+      date: null,
+      month: null,
+      basis: 'unknown',
+      dateQuote: '',
+    };
+    const written = WRITTEN.exec(text);
+    const month = IN_MONTH.exec(text);
+    if (written) {
+      const date = written[1] ? `${written[3]}-${two(numberOf(written[2]))}-${two(written[1])}` : written[0];
+      year = date.slice(0, 4);
+      return { ...segment, date, basis: 'explicit', dateQuote: written[0] };
+    }
+    if (month) return { ...segment, month: `${year}-${two(numberOf(month[1]))}`, basis: 'explicit', dateQuote: month[0] };
+    return segment;
+  });
+  return { segments };
+}
+
+const TASKS = { analyze, ask, challenge, plan, story, organize };
+/** @type {(task: import('../schemas.js').Task|'organize', ctx: any) => Promise<any>} */
 export const generate = async (task, ctx) => TASKS[task](ctx);

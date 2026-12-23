@@ -1,0 +1,23 @@
+Platform weekly sync (auto transcript, speaker labels are rough)
+
+ok so, meeting on 12 March 2026, we're all here I think
+checkout rewrite kicks off today, Priya is going to lead it
+um yeah the old flow is just too fragile
+
+[crosstalk]
+we showed the dashboard to leadership and honestly it went fine
+they asked about refunds, nobody had an answer
+
+sometime in April the vendor contract needs a review
+legal wants two weeks notice, someone should chase that
+
+honestly the on-call thing is wearing everyone down, people are exhausted
+we keep saying it and nothing changes
+
+2 June 2026 — release day
+we shipped the new checkout, great launch, proud of everyone
+
+oh and at some point we should hire a second backend person
+
+Finished the load test course on 14 September 2026, finally.
+due by March 3 was the old deadline, ignore that line

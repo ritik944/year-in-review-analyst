@@ -1,10 +1,13 @@
 // @ts-check
+import { baseId } from '../public/js/evidenceId.js';
+import { basisOf } from '../public/js/results.js';
 /** Pure, server-enforced privacy filtering for the shareable story. */
 
 const MIN_SNIPPET = 20;
 
 /**
- * Remove private sources' items, individually private items, and private/private-citing insights.
+ * Remove private sources' items, individually private items, and insights that are private or rest on anything private
+ * or no longer present.
  * @param {import('./ingest.js').EvidenceItem[]} items
  * @param {{id:string, private:boolean}[]} sources
  * @param {any[]} insights
@@ -12,10 +15,18 @@ const MIN_SNIPPET = 20;
  */
 export function filterForStory(items, sources, insights, privateEvidenceIds = []) {
   const privateSources = new Set(sources.filter((s) => s.private).map((s) => s.id));
-  const privateItemIds = new Set(privateEvidenceIds);
-  const privateItems = items.filter((i) => privateSources.has(i.sourceId) || privateItemIds.has(i.id));
+  // Marking one part of a long entry private covers the whole entry.
+  const privateEntries = new Set(privateEvidenceIds.map(baseId));
+  const privateItems = items.filter((i) => privateSources.has(i.sourceId) || privateEntries.has(baseId(i.id)));
   const privateIds = new Set(privateItems.map((i) => i.id));
-  const keptInsights = insights.filter((i) => !i.private && !(i.evidenceIds ?? []).some((id) => privateIds.has(id)));
+  // What an insight may rest on: lines that are here and public, and whole sources without anything private. An id
+  // that is no longer here (its source was removed or changed) is not on the list, so it counts as private.
+  const mixed = new Set(privateItems.map((i) => i.sourceId));
+  const publicSources = sources.map((s) => s.id).filter((id) => !privateSources.has(id) && !mixed.has(id));
+  const open = new Set([...items.map((i) => i.id).filter((id) => !privateIds.has(id)), ...publicSources]);
+  // An insight that names nothing may come from any of the sources.
+  const restsOn = (i) => (basisOf(i).length ? basisOf(i) : sources.map((s) => s.id));
+  const keptInsights = insights.filter((i) => !i.private && restsOn(i).every((id) => open.has(id)));
   return {
     items: items.filter((i) => !privateIds.has(i.id)),
     privateItems,

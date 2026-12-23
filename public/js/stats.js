@@ -39,7 +39,7 @@ export function renderStats() {
     ...(s.length === 12
       ? [
           sparkCard(
-            'Journal entries',
+            'Entries',
             s.map((x) => x.journalEntries),
             fmt,
             'in the year',
@@ -54,7 +54,7 @@ export function renderStats() {
             'Spend per month',
             s.map((x) => x.spend),
             fmt,
-            'in total',
+            state.charts?.spend?.currencies?.length > 1 ? 'in mixed currencies' : 'in total',
           ),
         ]
       : []),

@@ -21,6 +21,13 @@ test('entries expire after the TTL', async () => {
   assert.equal(c.get('k'), undefined);
 });
 
+test('an expired entry leaves memory even if nobody reads it again', async () => {
+  const c = new LruCache({ ttlMs: 10 });
+  c.set('k', 'v');
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(c.store.size, 0);
+});
+
 test('cacheKey is stable and scoped per user, task and payload', () => {
   const k = cacheKey('u1', 'ask', { q: 1 });
   assert.equal(k, cacheKey('u1', 'ask', { q: 1 }));

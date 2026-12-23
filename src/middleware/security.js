@@ -38,7 +38,7 @@ export const securityHeaders = (config) => [
         scriptSrc: ["'self'"],
         styleSrc: ["'self'"],
         imgSrc: ["'self'", 'data:'],
-        connectSrc: ["'self'", config.supabaseUrl],
+        connectSrc: ["'self'", config.supabaseUrl, ...(config.googleEnabled ? ['https://www.googleapis.com'] : [])],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
         formAction: ["'self'"],

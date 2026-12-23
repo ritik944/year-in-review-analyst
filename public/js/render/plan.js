@@ -1,5 +1,6 @@
 import { $, h } from '../dom.js';
 import { state } from '../state.js';
+import { planLabel } from '../years.js';
 
 const stripQuarter = (s) => String(s).replace(/^\s*Q[1-4]\s*[:\-.]\s*/i, '');
 
@@ -14,9 +15,10 @@ function track(milestones) {
   );
 }
 
-/** Render the 2027 plan. @param {HTMLElement} regenButton always available; highlighted when the plan is stale */
+/** Render next year's plan. @param {HTMLElement} regenButton always available; highlighted when the plan is stale */
 export function renderPlan(regenButton) {
   const plan = state.plan;
+  $('h-plan').textContent = planLabel(state.coverage);
   const byId = new Map(state.insights.map((i) => [i.id, i.title]));
   $('plan-actions').replaceChildren(regenButton);
   $('plan-stale').hidden = !state.planStale;

@@ -1,4 +1,5 @@
 // Pure helpers describing an added source (no DOM, no state: unit-testable).
+import { splitEntries } from './dates.js';
 
 /** The five kinds of input the user can bring. `paste` is the default file name for pasted text. */
 export const SOURCE_KINDS = [
@@ -19,8 +20,27 @@ export function countItems(name, text) {
   if (/\.ics$/i.test(name) || /BEGIN:VCALENDAR/i.test(text)) return (text.match(/BEGIN:VEVENT/gi) ?? []).length;
   const lines = text.split(/\r?\n/).filter((l) => l.trim());
   if (/\.csv$/i.test(name)) return Math.max(0, lines.length - 1);
-  const dated = lines.filter((l) => /\d{4}-\d{2}-\d{2}/.test(l)).length;
+  const dated = splitEntries(text).filter((e) => e.month).length;
   return dated || lines.length;
+}
+
+/** Whether a source is a calendar or CSV: one event or row is one entry, and it carries its own dates. */
+export const isTable = (name, text) => /\.(ics|csv)$/i.test(name) || /BEGIN:VCALENDAR/i.test(text);
+
+/**
+ * Whether a text source is poorly dated: more than a third of it belongs to no month.
+ * @param {string} name file name
+ * @param {string} text file contents
+ */
+export function needsOrganizing(name, text) {
+  if (isTable(name, text)) return false;
+  let all = 0;
+  let undated = 0;
+  for (const e of splitEntries(text)) {
+    all += e.text.trim().length;
+    if (!e.month) undated += e.text.trim().length;
+  }
+  return undated > all / 3;
 }
 
 /** @returns {string} Icon name for a source, chosen by its file name. */

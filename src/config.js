@@ -12,7 +12,8 @@ const EnvSchema = z.object({
 /**
  * @typedef {{
  *   supabaseUrl: string, supabaseAnonKey: string, anthropicApiKey?: string,
- *   model: string, fakeLlm: boolean, port: number, production: boolean
+ *   model: string, fakeLlm: boolean, port: number, production: boolean,
+ *   googleEnabled?: boolean, vaultEnabled?: boolean
  * }} Config
  */
 
@@ -43,5 +44,8 @@ export function loadConfig(env = process.env) {
     fakeLlm,
     production,
     port: e.PORT,
+    // Off unless set up: each shows interface that would otherwise lead to an error.
+    googleEnabled: env.GOOGLE_ENABLED === 'true',
+    vaultEnabled: env.VAULT_ENABLED === 'true',
   };
 }

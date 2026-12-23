@@ -5,18 +5,34 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <title>Yearline · Year-in-Review Analyst</title>
+    <script src="/js/theme.js"></script>
     <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/css/organizer.css" />
+    <link rel="stylesheet" href="/css/charts.css" />
+    <link rel="stylesheet" href="/css/google.css" />
+    <link rel="stylesheet" href="/css/vault.css" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to main content</a>
     <header class="bar">
       <h1>Yearline</h1>
-      <div class="row"><span id="user-email"></span> <button type="button" id="signout" class="secondary">Sign out</button></div>
+      <div class="row">
+        <label class="theme-pick"
+          >Theme
+          <select id="theme">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+        <span id="user-email"></span> <button type="button" id="signout" class="secondary">Sign out</button>
+      </div>
     </header>
     <nav aria-label="Stages" class="stepper-nav"><ol id="stepper" class="stepper plain"></ol></nav>
     <main id="main" tabindex="-1">
       <p id="status" role="status" aria-live="polite" class="sr-only"></p>
       <p id="error" role="alert" class="error"></p>
+      <div id="stale-note" class="notice" role="status"></div>
 
       <section id="stage-bring" aria-labelledby="h-bring" class="stage">
         <h2 id="h-bring">Bring your year</h2>
@@ -47,38 +63,41 @@
             <button type="button" id="close-paste" class="secondary">Cancel</button>
           </div>
         </details>
+        <section id="connectors" class="card connectors" aria-labelledby="connectors-title"></section>
         <h3 class="list-head">Added <span id="source-count" class="hint small"></span></h3>
         <ul id="sources" class="source-chips plain"></ul>
+        <div id="undo-source" class="undo-source"></div>
         <p class="hint small">Lock a source to keep it out of your shared story.</p>
+        <section id="organize-panel" aria-labelledby="organize-title" hidden></section>
         <div class="row end">
           <button type="button" id="analyze" class="cta"><span id="analyze-icon"></span>Analyze my year</button>
         </div>
+        <div id="progress" class="progress" hidden></div>
       </section>
 
       <section id="stage-see" aria-labelledby="h-see" class="stage" hidden>
         <h2 id="h-see">Your year, month by month</h2>
-        <p class="sub">Scroll down the year. Events branch off each month; select one to trace what led to it.</p>
-        <ul id="stats" class="stats plain" aria-label="Monthly numbers"></ul>
-        <div class="row between graph-head">
-          <h3>Year graph</h3>
-          <div class="view-toggle" role="group" aria-label="Year view">
-            <button type="button" id="view-btn-graph" aria-pressed="true">Graph</button>
-            <button type="button" id="view-btn-table" aria-pressed="false">Table</button>
+        <p class="sub">See which months energized or drained you, and what led to what. Select any event or month.</p>
+        <div id="shortened-note" class="notice" hidden></div>
+        <div id="year" class="year">
+          <div class="view-row">
+            <div class="view-toggle" role="group" aria-label="Year view">
+              <button type="button" id="view-btn-horizon" aria-pressed="true">Horizon</button>
+              <button type="button" id="view-btn-vertical" aria-pressed="false">Vertical</button>
+              <button type="button" id="view-btn-table" aria-pressed="false">Table</button>
+            </div>
+            <ul id="yg-legend" class="legend plain" aria-label="Legend"></ul>
           </div>
-        </div>
-        <div id="view-graph">
-          <div class="graph-layout">
+          <div class="year-body">
             <div id="yg-host"></div>
             <aside id="yg-aside">
-              <div id="yg-detail" class="detail" role="region" aria-label="Selected event" aria-live="polite" hidden></div>
+              <div id="yg-detail" class="detail" role="region" aria-label="Details" aria-live="polite"></div>
             </aside>
           </div>
-          <div id="lineage-paths"></div>
         </div>
-        <div id="view-table" hidden>
-          <div class="table-wrap"><table id="month-table"></table></div>
-          <div class="table-wrap"><table id="event-table"></table></div>
-        </div>
+        <div id="lineage-paths"></div>
+        <ul id="stats" class="stats plain" aria-label="Monthly numbers"></ul>
+        <div id="charts" class="charts"></div>
       </section>
 
       <section id="stage-insights" aria-labelledby="h-insights" class="stage" hidden>
@@ -111,7 +130,7 @@
       </section>
 
       <section id="stage-plan" aria-labelledby="h-plan" class="stage" hidden>
-        <h2 id="h-plan">Plan 2027</h2>
+        <h2 id="h-plan">Plan next year</h2>
         <p class="sub">A few goals that fit the year you actually had.</p>
         <div id="plan-stale" class="notice" hidden><p>Your plan may be out of date after a challenge or new context.</p></div>
         <div id="plan-actions" class="row"></div>
@@ -133,6 +152,9 @@
               <button type="button" id="copy-link" class="secondary" disabled>Copy share link</button>
               <button type="button" id="download-md" class="secondary" disabled>Download Markdown</button>
             </div>
+            <p id="story-stale" class="notice" hidden>
+              Your sources, or what you keep private, changed after this story was written. Generate it again before you share it.
+            </p>
             <output id="share-url" class="hint small"></output>
             <article id="story-out"></article>
           </div>
@@ -146,8 +168,9 @@
     </main>
     <footer class="foot">
       <p class="hint">
-        Your work is kept only in this browser tab and is wiped when you sign out; the text of private sources is never stored. Private
-        items are never shared.
+        Signing out wipes your work from this browser. The text of private sources is never stored unencrypted. Private items are left out
+        of your shared story.
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy <span class="sr-only">(opens in a new tab)</span></a>
       </p>
     </footer>
     <script src="/config.js"></script>

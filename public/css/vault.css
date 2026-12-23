@@ -1,0 +1,135 @@
+/* "Saved year" dialog and the privacy page. Colours come from the variables in styles.css. */
+.vault {
+  width: min(880px, calc(100% - 1rem));
+  max-height: calc(100% - 1rem);
+  padding: 1.25rem;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.vault::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+.vault-state {
+  font-weight: 600;
+}
+.vault-facts {
+  margin-bottom: 1rem;
+  padding: 0.8rem 1rem;
+  background: var(--primary-soft);
+  border-radius: var(--radius);
+}
+.vault-facts ul {
+  margin: 0 0 0.5rem;
+  padding-left: 1.2rem;
+}
+.vault-facts a {
+  display: inline-block;
+  min-height: 24px;
+  color: var(--foreground);
+}
+.vault-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+/* A field's outline must be easy to see (3:1), as in the approved look. */
+.vault input:not([type='checkbox']) {
+  border-color: var(--control);
+}
+/* The password managers' username field: present, not seen (styles.css sizes all inputs, so undo that). */
+.vault input.sr-only {
+  width: 1px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
+.vault form label {
+  display: block;
+  margin: 0.6rem 0 0.25rem;
+}
+.vault .row {
+  margin-top: 0.75rem;
+}
+.vault details {
+  margin-top: 1rem;
+}
+.vault summary {
+  min-height: 24px;
+}
+.vault-error {
+  margin: 0.5rem 0 0;
+  color: var(--destructive);
+}
+.vault-error:empty {
+  display: none;
+}
+.vault-code {
+  padding: 0.75rem;
+  font:
+    1.05rem/1.8 ui-monospace,
+    'Cascadia Mono',
+    Consolas,
+    monospace;
+  text-align: center;
+  overflow-wrap: anywhere;
+  user-select: all;
+  background: var(--surface);
+  border: 1px dashed var(--control);
+  border-radius: var(--radius);
+}
+.vault-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.9rem 0;
+}
+.vault-check input {
+  min-width: 24px;
+  min-height: 24px;
+}
+.vault-check label {
+  margin: 0;
+}
+.vault-delete {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+button.vault-danger {
+  color: var(--background);
+  background: var(--destructive);
+  border-color: var(--destructive);
+}
+button.vault-danger:hover:not(:disabled) {
+  background: var(--destructive);
+  filter: brightness(1.1);
+}
+.vault-badge {
+  margin-left: 0.4rem;
+  padding: 0 0.45rem;
+  font-size: 0.75rem;
+  color: var(--foreground);
+  background: var(--primary-soft);
+  border-radius: 999px;
+}
+.vault-badge[hidden] {
+  display: none;
+}
+
+/* privacy.html */
+.privacy {
+  max-width: 68ch;
+}
+.privacy h2 {
+  margin: 1.75rem 0 0.5rem;
+  font-size: 1.2rem;
+}
+.privacy a {
+  color: var(--primary);
+}
+.privacy li {
+  margin-bottom: 0.35rem;
+}

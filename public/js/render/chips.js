@@ -1,15 +1,25 @@
 import { h, uniqueId } from '../dom.js';
 import { state } from '../state.js';
 import { isEvidencePrivate, setEvidencePrivate } from '../privacy.js';
+import { evidenceLabel } from '../evidenceId.js';
+import { goneFrom } from '../results.js';
+import { shortDate } from './yearParts.js';
+
+const when = (ev) => ev?.date ?? (ev?.month ? shortDate(ev.month) : 'undated');
 
 /** One revealed evidence line with an item-level privacy checkbox. */
 function evidenceLine(id) {
   const ev = state.evidence[id];
   const cbId = uniqueId('keep');
+  const line = h('p', { text: `${evidenceLabel(id)} (${when(ev)}): ${ev?.text ?? 'source line unavailable'}` });
+  if (goneFrom(state.sources)(id)) {
+    const text = 'This source was removed or changed after the analysis. The line counts as private.';
+    return h('div', { class: 'evidence-line' }, line, h('p', { class: 'hint small', text }));
+  }
   return h(
     'div',
     { class: 'evidence-line' },
-    h('p', { text: `${id} (${ev?.date ?? 'undated'}): ${ev?.text ?? 'source line unavailable'}` }),
+    line,
     h(
       'span',
       { class: 'inline' },
@@ -39,7 +49,7 @@ export function evidenceChips(ids) {
         btn.setAttribute('aria-expanded', String(!open));
         panel.replaceChildren(...(open ? [] : [evidenceLine(id)]));
       },
-      text: id,
+      text: evidenceLabel(id),
     }),
   );
   return h('div', {}, h('div', { class: 'chips' }, ...chips), panel);

@@ -2,6 +2,7 @@
 import { $, h, focusHeading } from './dom.js';
 import { state, save } from './state.js';
 import { icon } from './icons.js';
+import { planLabel } from './years.js';
 
 /** Stage definitions in order. `needsAnalysis` stages unlock once an analysis exists. */
 export const STAGES = [
@@ -9,7 +10,7 @@ export const STAGES = [
   { id: 'see', label: 'Your year', needsAnalysis: true },
   { id: 'insights', label: 'Insights', needsAnalysis: true },
   { id: 'ask', label: 'Ask & challenge', needsAnalysis: true },
-  { id: 'plan', label: 'Plan 2027', needsAnalysis: true },
+  { id: 'plan', label: 'Plan next year', needsAnalysis: true },
   { id: 'story', label: 'Share your story', needsAnalysis: true },
 ];
 
@@ -28,6 +29,7 @@ let onChange = () => {};
 function renderStepper() {
   $('stepper').replaceChildren(
     ...STAGES.map((s, i) => {
+      const label = s.id === 'plan' ? planLabel(state.coverage) : s.label;
       const done = isComplete(s.id);
       const btn = h(
         'button',
@@ -39,7 +41,7 @@ function renderStepper() {
           onclick: () => goStage(s.id),
         },
         h('span', { class: 'step-dot' }, done ? icon('check', { size: 16 }) : h('span', { text: String(i + 1) })),
-        h('span', { class: 'step-label', text: s.label }),
+        h('span', { class: 'step-label', text: label }),
         done ? h('span', { class: 'sr-only', text: ' (completed)' }) : '',
       );
       return h('li', {}, btn);
